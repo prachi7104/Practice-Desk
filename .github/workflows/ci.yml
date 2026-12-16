@@ -46,6 +46,7 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
             echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE_KEY:-$ANON_KEY}"
             echo "SUPABASE_SECRET_KEY=${SECRET_KEY:-$SERVICE_ROLE_KEY}"
+            echo "JOB_RUNNER_SECRET=$(openssl rand -hex 32)"
           } > .env.local
       - run: npm run build
       - name: Check that the server secret is not in the browser bundle

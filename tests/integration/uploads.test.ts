@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { signRun } from "@/lib/processing/scheduler-signature";
 import type { World } from "../../scripts/world";
 import { damagedPdf, makeJpeg, makePdf, makePng } from "../pdf";
 import { admin, anonymous, cleanUp, createTestWorld, http, rows, signIn, sql, type Session } from "./support";
@@ -20,6 +21,8 @@ const put = async (url: string, bytes: Buffer, type = "application/pdf", headers
 const init = (who: Session, workspace: string, size: number, filename = "file.pdf", mediaType = "application/pdf") =>
   who.http(`/api/workspaces/${workspace}/uploads/init`, { method: "POST", body: { filename, mediaType, size } });
 const finalize = (who: Session, workspace: string, uploadId: string) => who.http(`/api/workspaces/${workspace}/uploads/finalize`, { method: "POST", body: { uploadId } });
+
+const cancel = (who: Session, workspace: string, uploadId: string) => who.http(`/api/workspaces/${workspace}/uploads/cancel`, { method: "POST", body: { uploadId } });
 
 async function send(who: Session, workspace: string, bytes: Buffer, filename?: string, mediaType?: string) {
   const reserved = await init(who, workspace, bytes.length, filename, mediaType);
@@ -144,6 +147,17 @@ describe("who may do what", () => {
     expect((await as.ownerA.http("/api/internal/jobs/run", { method: "POST" })).status).toBe(401);
     expect((await as.ownerA.http("/api/internal/jobs/run")).status).toBe(405);
   });
+
+  // CI gives the app a throwaway secret. A real deployment is tested through its own scheduler instead.
+  it.runIf(process.env.JOB_RUNNER_SECRET)("the scheduler's endpoint accepts a fresh signature and refuses an old one", async () => {
+    const call = (time: number) => fetch(`${process.env.APP_URL}/api/internal/jobs/run`, {
+      method: "POST", headers: { "x-worker-time": String(time), "x-worker-signature": signRun(String(time), process.env.JOB_RUNNER_SECRET!) },
+    });
+    const now = Math.floor(Date.now() / 1000);
+    const accepted = await call(now);
+    expect([accepted.status, await accepted.json()]).toEqual([202, { accepted: true }]);
+    expect((await call(now - 301)).status).toBe(401);
+  });
 });
 
 describe("what gets accepted", () => {
@@ -202,12 +216,12 @@ describe("the same file twice", () => {
     expect(new Set(results.map(({ data }) => data.document.id)).size).toBe(3);
   });
 
-  it("uploaded six times at once: one document and one job", async () => {
+  it("uploaded five times at once: one document and one job", async () => {
     const bytes = makePdf([unique()]);
     const sent = [];
-    for (let index = 0; index < 6; index += 1) sent.push(await send(as.ownerB, world.workspaces.cedar, bytes));
+    for (let index = 0; index < 5; index += 1) sent.push(await send(as.ownerB, world.workspaces.cedar, bytes));
     const results = await Promise.all(sent.map(({ uploadId }) => finalize(as.ownerB, world.workspaces.cedar, uploadId)));
-    expect(results.map(({ status }) => status).sort()).toEqual([200, 200, 200, 200, 200, 202]);
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 200, 200, 200, 202]);
     const [id, ...others] = new Set(results.map(({ data }) => data.document.id));
     expect(others).toEqual([]);
     expect(await rows(`select count(*)::int as n from private.jobs where document_id = '${id}'`)).toEqual([{ n: 1 }]);
@@ -267,13 +281,68 @@ describe("stored files", () => {
   });
 });
 
-it("parallel reservations cannot exceed the practice's storage", async () => {
-  // Each reservation holds the full 10 MB its token allows, so at most ten fit in 100 MB.
-  const results = await Promise.all(Array.from({ length: 16 }, () => init(as.ownerB, world.workspaces.cedar, 10)));
-  const accepted = results.filter(({ status }) => status === 201).length;
-  expect(accepted).toBeLessThanOrEqual(10);
-  expect(results.filter(({ data }) => data.error?.code === "limit_firm_storage")).toHaveLength(16 - accepted);
-  const [used] = await rows<{ bytes: number }>(`select (coalesce((select sum(size_bytes) from public.documents where firm_id = '${world.firms.b}'), 0)
-    + coalesce((select sum(held_bytes) from private.storage_cleanup where firm_id = '${world.firms.b}'), 0))::int as bytes`);
-  expect(used!.bytes).toBeLessThanOrEqual(104_857_600);
+describe("limits", () => {
+  const capped = (name: string, value: string | number) => sql(`insert into private.firm_limits (firm_id, name, value) values ('${world.firms.b}', '${name}', ${value})
+    on conflict (firm_id, name) do update set value = excluded.value`);
+  const extraFiles = () => rows(`select name from storage.objects o where o.bucket_id = 'documents' and o.name like 'files/${world.firms.b}/%'
+    and not exists (select 1 from public.documents d where d.storage_path = o.name)`);
+  afterAll(() => sql(`delete from private.firm_limits where firm_id = '${world.firms.b}'`));
+
+  it("calling finalize again and again stores one copy", async () => {
+    const before = (await extraFiles()).length;
+    const { uploadId } = await send(as.ownerB, world.workspaces.cedar, makePdf([unique()]));
+    const results = await Promise.all(Array.from({ length: 8 }, () => finalize(as.ownerB, world.workspaces.cedar, uploadId)));
+    expect(new Set(results.map(({ data }) => data.document.id)).size).toBe(1);
+    expect(await extraFiles()).toHaveLength(before);
+    expect(await rows(`select count(*)::int as n from private.storage_cleanup c, private.uploads u where u.id = '${uploadId}' and c.path = u.staged_path`)).toEqual([{ n: 0 }]);
+  });
+
+  it("a full client refuses before storing anything, even a PDF declared as a picture", async () => {
+    const before = (await extraFiles()).length;
+    const { uploadId } = await send(as.ownerB, world.workspaces.cedar, makePdf([unique()]), "picture.png", "image/png");
+    await capped("pdfs_per_workspace", `(select count(*) from public.documents where workspace_id = '${world.workspaces.cedar}' and media_type = 'application/pdf')`);
+    for (let round = 0; round < 3; round += 1) {
+      expect(await finalize(as.ownerB, world.workspaces.cedar, uploadId)).toMatchObject({ status: 409, data: { error: { code: "limit_documents" } } });
+    }
+    expect((await init(as.ownerB, world.workspaces.cedar, 10)).data.error.code).toBe("limit_documents");
+    expect(await extraFiles()).toHaveLength(before);
+  });
+
+  it("the document limit holds when uploads finish at the same moment", async () => {
+    const count = `(select count(*) from public.documents where workspace_id = '${world.workspaces.cedar}' and media_type = 'application/pdf')`;
+    await capped("pdfs_per_workspace", 1000);
+    const sent = [];
+    for (let index = 0; index < 3; index += 1) sent.push(await send(as.ownerB, world.workspaces.cedar, makePdf([unique()])));
+    await capped("pdfs_per_workspace", `${count} + 1`);
+    const results = await Promise.all(sent.map(({ uploadId }) => finalize(as.ownerB, world.workspaces.cedar, uploadId)));
+    expect(results.map(({ status }) => status).sort()).toEqual([202, 409, 409]);
+    await Promise.all(sent.map(({ uploadId }) => cancel(as.ownerB, world.workspaces.cedar, uploadId)));
+  });
+
+  it("cancelling gives the room back, and cannot undo a finished upload", async () => {
+    await capped("pdfs_per_workspace", 1000);
+    const { data } = await init(as.ownerB, world.workspaces.cedar, 10);
+    expect((await cancel(as.ownerA, world.workspaces.juniper, data.uploadId)).status).toBe(404);
+    expect((await cancel(as.ownerB, world.workspaces.cedar, data.uploadId)).status).toBe(200);
+    expect((await finalize(as.ownerB, world.workspaces.cedar, data.uploadId)).data.error.code).toBe("upload_cancelled");
+    const done = await send(as.ownerB, world.workspaces.cedar, makePdf([unique()]));
+    const { document } = (await finalize(as.ownerB, world.workspaces.cedar, done.uploadId)).data;
+    await cancel(as.ownerB, world.workspaces.cedar, done.uploadId);
+    expect((await finalize(as.ownerB, world.workspaces.cedar, done.uploadId)).data.document.id).toBe(document.id);
+  });
+
+  it("hold when many people reserve at once: five unfinished each, and the practice's storage for all", async () => {
+    // A reservation holds the 10 MB its address allows, so ten fit in 100 MB whoever makes them.
+    const people = [as.ownerA, as.adminA, as.accountant, as.client];
+    const results = await Promise.all(people.map((who) => Promise.all(Array.from({ length: 7 }, () => init(who, juniper(), 10)))));
+    for (const mine of results) expect(mine.filter(({ status }) => status === 201).length).toBeLessThanOrEqual(5);
+    const all = results.flat();
+    const refused = all.filter(({ status }) => status !== 201);
+    expect(all.length - refused.length).toBeLessThanOrEqual(10);
+    for (const { data } of refused) expect(["limit_firm_storage", "limit_active_uploads"]).toContain(data.error.code);
+    expect(refused.some(({ data }) => data.error.code === "limit_firm_storage")).toBe(true);
+    const [used] = await rows<{ bytes: number }>(`select (coalesce((select sum(size_bytes) from public.documents where firm_id = '${world.firms.a}'), 0)
+      + coalesce((select sum(held_bytes) from private.storage_cleanup where firm_id = '${world.firms.a}'), 0))::int as bytes`);
+    expect(used!.bytes).toBeLessThanOrEqual(104_857_600);
+  });
 });

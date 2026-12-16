@@ -276,7 +276,7 @@ describe.runIf(ownsQueue)("the job queue", () => {
 
     it("recovers a server that stopped between copying a file and recording it", async () => {
       const who = { p_actor: world.people.ownerA.id, p_workspace: world.workspaces.juniper };
-      const file = { p_sha256_hex: randomUUID().replaceAll("-", "").repeat(2), p_size: 5 };
+      const file = { p_sha256_hex: randomUUID().replaceAll("-", "").repeat(2), p_size: 5, p_media_type: "application/pdf" };
       const { data: upload } = await admin.rpc("init_upload", { ...who, p_filename: "a.pdf", p_media_type: "application/pdf", p_size: 5 });
       const p_upload = upload![0]!.upload_id;
       const { data: staged } = await admin.rpc("stage_upload", { ...who, ...file, p_upload });
@@ -286,7 +286,7 @@ describe.runIf(ownsQueue)("the job queue", () => {
       await runWorker();
       expect(await holds(path)).toBeNull();
       // The same reservation can still be finished, but never with the copy that was removed.
-      expect((await admin.rpc("finalize_upload", { ...who, ...file, p_upload, p_path: path, p_media_type: "application/pdf" })).error?.message).toBe("upload_expired");
+      expect((await admin.rpc("finalize_upload", { ...who, ...file, p_upload, p_path: path })).error?.message).toBe("upload_expired");
       expect((await admin.rpc("stage_upload", { ...who, ...file, p_upload })).data![0]!.path).not.toBe(path);
     });
 

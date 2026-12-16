@@ -1,20 +1,39 @@
 // Builds small, valid PDFs, so tests need no binary files and can vary every byte.
 
-type Page = { lines?: string[]; image?: [x: number, y: number, width: number, height: number]; drawing?: boolean };
+type Page = { lines?: string[]; images?: [x: number, y: number, width: number, height: number][]; drawing?: boolean;
+  /** A form field drawn on top of the page: typed text, or a digital signature. */
+  field?: { type: "Tx" | "Sig"; text: string };
+  /** Text in a font whose character map leads nowhere useful. */
+  unmapped?: string;
+};
+
+const stream = (body: string) => `<< /Length ${body.length} >>\nstream\n${body}\nendstream`;
 
 export function makePdf(pages: (Page | string)[]): Buffer {
   const objects: string[] = ["", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\nstream\n@\nendstream"];
+    "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\nstream\n@\nendstream",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 6 0 R >>", stream(`/CIDInit /ProcSet findresource begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange
+3 beginbfrange <20> <3E> <0001> <3F> <5D> <0001> <5E> <7C> <0001> endbfrange endcmap end`)];
   const kids = pages.map((entry) => {
     const page: Page = typeof entry === "string" ? { lines: [entry] } : entry;
     const escape = (text: string) => text.replace(/[\\()]/g, "\\$&");
     const content = [
       ...(page.lines ?? []).map((line, index) => `BT /F1 12 Tf 72 ${720 - index * 18} Td (${escape(line)}) Tj ET`),
-      page.image ? `q ${page.image[2]} 0 0 ${page.image[3]} ${page.image[0]} ${page.image[1]} cm /Im1 Do Q` : "",
+      ...(page.images ?? []).map(([x, y, width, height]) => `q ${width} 0 0 ${height} ${x} ${y} cm /Im1 Do Q`),
+      page.unmapped ? `BT /F2 12 Tf 72 400 Td (${escape(page.unmapped)}) Tj ET` : "",
       page.drawing ? "100 100 m 300 300 l S" : "",
     ].join("\n");
     objects.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
-    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${objects.length} 0 R /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> >>`);
+    const contents = objects.length;
+    let annotations = "";
+    if (page.field) {
+      const look = `BT /F1 12 Tf 2 4 Td (${escape(page.field.text)}) Tj ET`;
+      objects.push(`<< /Type /XObject /Subtype /Form /BBox [0 0 200 20] /Resources << /Font << /F1 3 0 R >> >> /Length ${look.length} >>\nstream\n${look}\nendstream`);
+      const value = page.field.type === "Tx" ? `/V (${escape(page.field.text)})` : "";
+      objects.push(`<< /Type /Annot /Subtype /Widget /FT /${page.field.type} /T (field) ${value} /F 4 /Rect [72 300 272 320] /AP << /N ${objects.length} 0 R >> >>`);
+      annotations = `/Annots [${objects.length} 0 R]`;
+    }
+    objects.push(`<< /Type /Page /Parent 2 0 R ${annotations} /MediaBox [0 0 612 792] /Contents ${contents} 0 R /Resources << /Font << /F1 3 0 R /F2 5 0 R >> /XObject << /Im1 4 0 R >> >> >>`);
     return `${objects.length} 0 R`;
   });
   objects[0] = "<< /Type /Catalog /Pages 2 0 R >>";

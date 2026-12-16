@@ -59,7 +59,7 @@ export async function addDocument(actor: string, workspace: string, bytes: Buffe
   };
   const upload = await one(admin.rpc("init_upload", { ...who, p_filename: filename, p_media_type: "application/pdf", p_size: bytes.length }));
   const p_upload = upload.upload_id;
-  const staged = await one(admin.rpc("stage_upload", { ...who, p_upload, p_sha256_hex: sha256, p_size: bytes.length }));
+  const staged = await one(admin.rpc("stage_upload", { ...who, p_upload, p_sha256_hex: sha256, p_size: bytes.length, p_media_type: "application/pdf" }));
   if (staged.document_id) return staged.document_id;
   if (store) {
     const { error } = await admin.storage.from("documents").upload(staged.path, bytes, { contentType: "application/pdf" });

@@ -660,6 +660,7 @@ export type Database = {
       stage_upload: {
         Args: {
           p_actor: string
+          p_media_type: string
           p_sha256_hex: string
           p_size: number
           p_upload: string

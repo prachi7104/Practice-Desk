@@ -12,6 +12,7 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const REJECTIONS: Record<string, () => AppError> = {
   empty_file: () => new AppError(400, "empty_file", "This file is empty."),
   file_too_large: () => new AppError(413, "file_too_large", "Files can be up to 10 MB."),
+  cancelled: () => new AppError(410, "upload_cancelled", "This upload was cancelled. Choose the file again."),
   unsupported_content: () => new AppError(415, "unsupported_content", "This isn't a PDF, PNG or JPEG, whatever its name says."),
 };
 
@@ -61,10 +62,11 @@ export async function finalizeUpload(actor: string, workspaceId: string, uploadI
   if (!mediaType) throw await reject("unsupported_content");
   const sha256 = createHash("sha256").update(bytes).digest("hex");
 
-  const staged = firstRow(await db.rpc("stage_upload", { ...reservation, p_sha256_hex: sha256, p_size: bytes.length }));
+  const staged = firstRow(await db.rpc("stage_upload", { ...reservation, p_sha256_hex: sha256, p_size: bytes.length, p_media_type: mediaType }));
   if (staged.document_id) return { documentId: staged.document_id, duplicate: true };
   const copied = await db.storage.from(BUCKET).upload(staged.path, bytes, { contentType: mediaType, upsert: false });
-  if (copied.error) throw new AppError(503, "storage_unavailable", "File storage isn't responding. Try again in a moment.");
+  // Calls repeated for one upload share a path, so "already there" means another call saved these same bytes.
+  if (copied.error && statusOf(copied.error) !== 409) throw new AppError(503, "storage_unavailable", "File storage isn't responding. Try again in a moment.");
 
   const done = firstRow(await db.rpc("finalize_upload", {
     ...reservation, p_path: staged.path, p_sha256_hex: sha256, p_size: bytes.length, p_media_type: mediaType,
@@ -72,10 +74,20 @@ export async function finalizeUpload(actor: string, workspaceId: string, uploadI
   return { documentId: done.document_id, duplicate: done.duplicate };
 }
 
+export async function cancelUpload(actor: string, workspaceId: string, uploadId: string) {
+  unwrap(await createAdminSupabase().rpc("reject_upload", { p_actor: actor, p_workspace: workspaceId, p_upload: uploadId, p_reason: "cancelled" }));
+}
+
+/** Storage sometimes answers 400 and puts the real status in the body. */
+const statusOf = (error: object) => {
+  const { status, statusCode } = error as { status?: number; statusCode?: string };
+  return Number(statusCode ?? status ?? 0);
+};
+
 async function download(db: ReturnType<typeof createAdminSupabase>, path: string) {
   const { data, error } = await db.storage.from(BUCKET).download(path);
   if (data) return Buffer.from(await data.arrayBuffer());
-  const status = Number((error as { status?: number; statusCode?: string }).status ?? 0);
+  const status = statusOf(error);
   if (status === 400 || status === 404) throw new AppError(409, "upload_missing", "The file hasn't arrived yet. Upload it, then try again.");
   throw new AppError(503, "storage_unavailable", "File storage isn't responding. Try again in a moment.");
 }

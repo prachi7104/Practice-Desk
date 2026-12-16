@@ -22,16 +22,24 @@ export function checkFile(file: { name: string; size: number }): { mediaType: st
 export async function uploadFile(workspaceId: string, file: File, mediaType: string, signal: AbortSignal, onProgress: (share: number) => void): Promise<UploadResult> {
   const base = `/api/workspaces/${workspaceId}/uploads`;
   const { uploadId, uploadUrl } = await api<{ uploadId: string; uploadUrl: string }>(`${base}/init`, "POST", { filename: file.name, mediaType, size: file.size }, signal);
-  await send(uploadUrl, file, mediaType, signal, onProgress);
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await api<UploadResult>(`${base}/finalize`, "POST", { uploadId }, signal);
-    } catch (error) {
-      // Finalizing the same upload twice is safe, so a dropped connection or a busy server is worth another try.
-      const temporary = !(error instanceof ApiError) || error.status === 503;
-      if (signal.aborted || attempt === 3 || !temporary) throw error;
-      await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
+  let sent = false;
+  try {
+    await send(uploadUrl, file, mediaType, signal, onProgress);
+    sent = true;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await api<UploadResult>(`${base}/finalize`, "POST", { uploadId }, signal);
+      } catch (error) {
+        // Finalizing the same upload twice is safe, so a dropped connection or a busy server is worth another try.
+        const temporary = !(error instanceof ApiError) || error.status === 503;
+        if (signal.aborted || attempt === 3 || !temporary) throw error;
+        await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
+      }
     }
+  } catch (error) {
+    // Frees the room this upload holds. One left while the server is filing it is allowed to finish.
+    if (!(signal.aborted && sent)) void api(`${base}/cancel`, "POST", { uploadId }).catch(() => undefined);
+    throw error;
   }
 }
 
