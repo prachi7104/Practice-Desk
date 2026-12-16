@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { watchDocuments } from "@/components/app/document-feed";
+import { ApiError } from "@/components/app/api";
+import { watchDocuments, type FeedProblem } from "@/components/app/document-feed";
 import { describeStatus, type DocumentView } from "@/lib/documents/view";
 
 const doc = (changes: Partial<DocumentView> = {}): DocumentView => ({
@@ -7,9 +8,9 @@ const doc = (changes: Partial<DocumentView> = {}): DocumentView => ({
   attempts: 1, nextAttemptAt: null, pageCount: 4, pagesDone: 1, createdAt: "", readyAt: null, ...changes,
 });
 function setup(load: (signal: AbortSignal) => Promise<DocumentView[]>) {
-  const shown: DocumentView[][] = [], errors: boolean[] = [];
+  const shown: DocumentView[][] = [], errors: FeedProblem[] = [];
   const page = { hidden: false };
-  return { shown, errors, page, feed: watchDocuments({ load, show: (documents) => shown.push(documents), showError: (failed) => errors.push(failed), isHidden: () => page.hidden }) };
+  return { shown, errors, page, feed: watchDocuments({ load, show: (documents) => shown.push(documents), report: (problem) => errors.push(problem), isHidden: () => page.hidden }) };
 }
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -62,7 +63,18 @@ it("pauses while the tab is hidden and reports a lost connection", async () => {
   expect(load).toHaveBeenCalledTimes(1);
   load.mockRejectedValueOnce(new Error("offline"));
   await feed.refresh();
-  expect(errors).toEqual([false, true]);
+  expect(errors).toEqual([null, "stale"]);
+});
+
+it("clears the list and stops once access is gone", async () => {
+  const load = vi.fn(async () => [doc()]);
+  const { feed, shown, errors } = setup(load);
+  await feed.refresh();
+  load.mockRejectedValueOnce(new ApiError(404, "Not found"));
+  await vi.advanceTimersByTimeAsync(600_000);
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(shown.at(-1)).toEqual([]);
+  expect(errors.at(-1)).toBe("gone");
 });
 
 it("tells people where a file failed, why, and whether it is waiting", () => {

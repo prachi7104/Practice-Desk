@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { describeStatus, isActive, type DocumentView } from "@/lib/documents/view";
+import { describeStatus, type DocumentView } from "@/lib/documents/view";
 import { api, messageOf } from "./api";
-import { watchDocuments } from "./document-feed";
+import { watchDocuments, type FeedProblem } from "./document-feed";
 import { checkFile, MAX_BATCH, runBatch, uploadFile } from "./upload";
 
 type Upload = { key: string; name: string; state: "waiting" | "sending" | "checking" | "done" | "failed"; share: number; note: string | null };
@@ -20,10 +20,8 @@ export function DocumentManager({ workspaceId, workspaceName, canRetry, initial 
   workspaceId: string; workspaceName: string; canRetry: boolean; initial: DocumentView[];
 }) {
   const [documents, setDocuments] = useState(initial);
-  // Read once: a later re-render must not restart the effect below, which would cancel uploads.
-  const [startsActive] = useState(() => initial.some(isActive));
   const [uploads, setUploads] = useState<Upload[]>([]);
-  const [stale, setStale] = useState(false);
+  const [problem, setProblem] = useState<FeedProblem>(null);
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState<string | null>(null);
   const feed = useRef<ReturnType<typeof watchDocuments> | null>(null);
@@ -34,18 +32,18 @@ export function DocumentManager({ workspaceId, workspaceName, canRetry, initial 
     const watcher = (feed.current = watchDocuments({
       load: async (signal) => (await api<{ documents: DocumentView[] }>(`/api/workspaces/${workspaceId}/documents`, "GET", undefined, signal)).documents,
       show: setDocuments,
-      showError: setStale,
+      report: setProblem,
       isHidden: () => document.hidden,
     }));
     const onVisible = () => { if (!document.hidden) void watcher.refresh(); };
     document.addEventListener("visibilitychange", onVisible);
-    if (startsActive) void watcher.refresh();
+    void watcher.refresh(); // always once: after Back, `initial` can be an old copy of the page
     return () => {
       controller.abort(); // also cancels uploads still being sent
       watcher.stop();
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [workspaceId, startsActive]);
+  }, [workspaceId]);
 
   async function add(files: File[]) {
     setError(null);
@@ -114,8 +112,10 @@ export function DocumentManager({ workspaceId, workspaceName, canRetry, initial 
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Documents</h2>
-        {stale && <p role="alert" className="text-sm text-destructive">Couldn&apos;t check for updates. What you see may be out of date.</p>}
-        {documents.length === 0 ? (
+        {problem === "stale" && <p role="alert" className="text-sm text-destructive">Couldn&apos;t check for updates. What you see may be out of date.</p>}
+        {problem === "gone" ? (
+          <p role="alert">You can no longer open this client. Ask the practice if you think that&apos;s a mistake.</p>
+        ) : documents.length === 0 ? (
           <p className="text-muted-foreground">No documents yet. Choose files above to add the first ones.</p>
         ) : (
           <div className="rounded-lg border bg-background">

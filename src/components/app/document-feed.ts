@@ -1,4 +1,8 @@
 import { isActive, type DocumentView } from "@/lib/documents/view";
+import { ApiError } from "./api";
+
+/** `stale`: the last check failed and will be repeated. `gone`: this person can no longer open the client. */
+export type FeedProblem = "stale" | "gone" | null;
 
 const FASTEST_MS = 2_000;
 const SLOWEST_MS = 15_000;
@@ -8,10 +12,10 @@ const SLOWEST_MS = 15_000;
  * is hidden, and stops once every document has finished. After `stop`, nothing it was waiting for is
  * ever shown, so a slow answer for one client cannot appear under another.
  */
-export function watchDocuments({ load, show, showError, isHidden }: {
+export function watchDocuments({ load, show, report, isHidden }: {
   load: (signal: AbortSignal) => Promise<DocumentView[]>;
   show: (documents: DocumentView[]) => void;
-  showError: (failed: boolean) => void;
+  report: (problem: FeedProblem) => void;
   isHidden: () => boolean;
 }) {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -34,11 +38,15 @@ export function watchDocuments({ load, show, showError, isHidden }: {
       last = seen;
       active = documents.some(isActive);
       show(documents);
-      showError(false);
-    } catch {
+      report(null);
+    } catch (error) {
       if (stopped || current.signal.aborted) return;
+      if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+        show([]);
+        return report("gone");
+      }
       delay = Math.min(delay * 2, SLOWEST_MS);
-      showError(true);
+      report("stale");
     }
     if (active && !isHidden()) timer = setTimeout(refresh, delay);
   }
