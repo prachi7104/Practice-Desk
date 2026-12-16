@@ -1,0 +1,216 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { World } from "../../scripts/world";
+import { admin, anonymous, cleanUp, createTestWorld, emailFor, newPassword, signIn, sql, type Session } from "./support";
+
+// Numbers in brackets refer to the Phase 1 security test list. Every "user" below is an ordinary
+// signed-in session holding the public key; the privileged client is only used to set things up.
+
+let world: World;
+const as = {} as Record<"ownerA" | "adminA" | "accountant" | "client" | "ownerB" | "fresh", Session>;
+const TABLES = ["profiles", "firms", "firm_memberships", "workspaces", "workspace_memberships"] as const;
+const hash = () => randomBytes(32).toString("hex");
+const names = (rows: { name: string }[] | null) => rows?.map((row) => row.name).sort();
+
+beforeAll(async () => {
+  world = await createTestWorld();
+  for (const person of ["ownerA", "adminA", "accountant", "client", "ownerB"] as const) as[person] = await signIn(world.people[person]);
+
+  // A genuine public sign-up that claims, in metadata it controls, to own Firm A.
+  const login = { email: emailFor("fresh"), password: newPassword() };
+  const { error } = await anonymous().auth.signUp({ ...login, options: { data: { role: "owner", firm_id: world.firms.a, display_name: "Fresh" } } });
+  if (error) throw error;
+  as.fresh = await signIn(login);
+});
+afterAll(cleanUp);
+
+describe("[1] a fresh signup", () => {
+  it("has no access to any firm, whatever its metadata claims", async () => {
+    for (const table of ["firms", "firm_memberships", "workspaces", "workspace_memberships"] as const) {
+      expect((await as.fresh.db.from(table).select("*")).data).toEqual([]);
+    }
+    expect((await as.fresh.db.from("profiles").select("display_name")).data).toEqual([{ display_name: "Fresh" }]);
+  });
+
+  it("gains nothing by editing its own metadata", async () => {
+    await as.fresh.db.auth.updateUser({ data: { role: "owner", firm_id: world.firms.a, app_metadata: { role: "owner" } } });
+    expect((await as.fresh.db.from("firms").select("*")).data).toEqual([]);
+  });
+});
+
+it("[2] creating a practice also makes its creator the owner, or creates nothing", async () => {
+  const { data } = await as.ownerA.db.from("firm_memberships").select("role").eq("firm_id", world.firms.a).eq("user_id", world.people.ownerA.id);
+  expect(data).toEqual([{ role: "owner" }]);
+  // The firm insert succeeds first here and the membership insert fails, so the firm must roll back.
+  const name = `Orphan ${randomUUID()}`;
+  expect((await admin.rpc("create_firm", { p_actor: randomUUID(), p_name: name })).error).toBeTruthy();
+  expect(await sql(`select count(*)::int as n from public.firms where name = '${name}'`)).toContain('"n": 0');
+});
+
+describe("[3-6, 7] reads follow row-level security", () => {
+  it.each([
+    ["ownerA", ["Document Intake", "Juniper Transit", "Meridian Venue Works"]],
+    ["adminA", ["Document Intake", "Juniper Transit", "Meridian Venue Works"]],
+    ["accountant", ["Juniper Transit"]],
+    ["client", ["Juniper Transit"]],
+    ["ownerB", ["Cedar Fulfilment"]],
+  ] as const)("%s sees exactly their own workspaces", async (person, expected) => {
+    expect(names((await as[person].db.from("workspaces").select("name")).data)).toEqual(expected);
+  });
+
+  it("[5] an accountant cannot fetch an unassigned workspace in their own firm by id", async () => {
+    expect((await as.accountant.db.from("workspaces").select("*").eq("id", world.workspaces.meridian)).data).toEqual([]);
+  });
+
+  it("[6] another firm is invisible, even by id", async () => {
+    for (const person of ["ownerA", "adminA", "accountant", "client"] as const) {
+      const { db } = as[person];
+      expect((await db.from("firms").select("*").eq("id", world.firms.b)).data).toEqual([]);
+      expect((await db.from("workspaces").select("*").eq("id", world.workspaces.cedar)).data).toEqual([]);
+      expect((await db.from("firm_memberships").select("*").eq("firm_id", world.firms.b)).data).toEqual([]);
+      expect((await db.from("profiles").select("*").eq("id", world.people.ownerB.id)).data).toEqual([]);
+    }
+  });
+
+  it("accountants and clients cannot list colleagues or other clients' users", async () => {
+    for (const person of ["accountant", "client"] as const) {
+      for (const [table, column] of [["firm_memberships", "user_id"], ["workspace_memberships", "user_id"], ["profiles", "id"]] as const) {
+        const { data } = await as[person].db.from(table as "profiles").select("*");
+        expect(data?.map((row) => (row as unknown as Record<string, string>)[column])).toEqual([world.people[person].id]);
+      }
+    }
+  });
+
+  it("anonymous callers cannot read any table", async () => {
+    for (const table of [...TABLES, "invites"] as const) expect((await anonymous().from(table).select("*")).error?.code).toBe("42501");
+  });
+
+  it("nobody can read invites through the Data API", async () => {
+    for (const { db } of Object.values(as)) expect((await db.from("invites").select("*")).error?.code).toBe("42501");
+  });
+});
+
+describe("[8, 11] direct writes are refused", () => {
+  it("for every role on every table", async () => {
+    const snapshot = () => sql(`select role::text, user_id from public.firm_memberships where firm_id = '${world.firms.a}' order by user_id`);
+    const rowsOf = (text: string) => JSON.stringify(JSON.parse(text).rows);
+    const before = rowsOf(await snapshot());
+    for (const { db } of Object.values(as)) {
+      for (const table of [...TABLES, "invites"] as const) {
+        const anyTable = db.from(table as "profiles"); // created_at exists on all six, so only permissions can refuse
+        expect((await anyTable.insert({ created_at: new Date().toISOString() } as never)).error?.code).toBe("42501");
+        expect((await anyTable.delete().not("created_at", "is", null)).error?.code).toBe("42501");
+      }
+    }
+    const self = world.people.accountant.id;
+    expect((await as.accountant.db.from("firm_memberships").update({ role: "owner" }).eq("user_id", self)).error?.code).toBe("42501");
+    expect((await as.accountant.db.from("firm_memberships").upsert({ firm_id: world.firms.a, user_id: self, role: "owner" })).error?.code).toBe("42501");
+    expect((await as.fresh.db.from("firm_memberships").insert({ firm_id: world.firms.a, user_id: world.people.ownerB.id, role: "admin" })).error?.code).toBe("42501");
+    expect((await as.client.db.from("workspace_memberships").insert({ firm_id: world.firms.a, workspace_id: world.workspaces.meridian, user_id: world.people.client.id })).error?.code).toBe("42501");
+    expect(rowsOf(await snapshot())).toBe(before);
+  });
+
+  it("even the server's privileged key cannot write tables directly", async () => {
+    expect((await admin.from("firms").insert({ name: "Bypass" })).error?.code).toBe("42501");
+  });
+});
+
+it("[9] ordinary users cannot call the privileged functions, even naming a real owner as actor", async () => {
+  const p_actor = world.people.ownerA.id;
+  const p_firm = world.firms.a;
+  for (const { db } of [...Object.values(as), { db: anonymous() }]) {
+    const attempts = await Promise.all([
+      db.rpc("create_firm", { p_actor, p_name: "Forged" }),
+      db.rpc("create_workspace", { p_actor, p_firm, p_name: "Forged" }),
+      db.rpc("assign_workspace_member", { p_actor, p_workspace: world.workspaces.meridian, p_user: world.people.accountant.id }),
+      db.rpc("unassign_workspace_member", { p_actor, p_workspace: world.workspaces.juniper, p_user: world.people.client.id }),
+      db.rpc("set_member_role", { p_actor, p_firm, p_user: world.people.accountant.id, p_role: "admin" }),
+      db.rpc("create_invite", { p_actor, p_firm, p_role: "admin", p_workspace: null as unknown as string, p_token_hash_hex: hash() }),
+      db.rpc("list_invites", { p_actor, p_firm }),
+      db.rpc("revoke_invite", { p_actor, p_firm, p_invite: randomUUID() }),
+      db.rpc("redeem_invite", { p_actor, p_token_hash_hex: hash() }),
+    ]);
+    expect(attempts.map(({ error }) => error?.code)).toEqual(Array(9).fill("42501"));
+  }
+});
+
+describe("[10] the database itself refuses cross-firm links", () => {
+  // Run as the table owner, so only the constraints stand in the way.
+  it.each([
+    ["another firm's workspace", () => [world.firms.a, world.workspaces.cedar, world.people.accountant.id]],
+    ["a user from another firm", () => [world.firms.a, world.workspaces.juniper, world.people.ownerB.id]],
+    ["a mismatched firm id", () => [world.firms.b, world.workspaces.meridian, world.people.accountant.id]],
+  ])("%s", async (_name, ids) => {
+    const [firm, workspace, user] = ids();
+    await expect(sql(`insert into public.workspace_memberships (firm_id, workspace_id, user_id) values ('${firm}', '${workspace}', '${user}')`)).rejects.toThrow("23503");
+  });
+
+  it("an invite pointing at another firm's workspace", async () => {
+    await expect(sql(`insert into public.invites (firm_id, workspace_id, role, token_hash, created_by)
+      values ('${world.firms.a}', '${world.workspaces.cedar}', 'client', decode('${hash()}', 'hex'), '${world.people.ownerA.id}')`)).rejects.toThrow("23503");
+  });
+
+  it("a second owner, or an owner invite", async () => {
+    await expect(sql(`insert into public.firm_memberships values ('${world.firms.a}', '${world.people.ownerB.id}', 'owner')`)).rejects.toThrow("23505");
+    await expect(sql(`insert into public.invites (firm_id, role, token_hash, created_by)
+      values ('${world.firms.a}', 'owner', decode('${hash()}', 'hex'), '${world.people.ownerA.id}')`)).rejects.toThrow("23514");
+  });
+});
+
+describe("[11] the mutation functions check the actor's role themselves", () => {
+  it("refuses people without the role, and hides firms they are not in", async () => {
+    const actors = { accountant: "PD403", client: "PD403", ownerB: "PD404" } as const;
+    for (const [person, code] of Object.entries(actors) as [keyof typeof actors, string][]) {
+      const p_actor = world.people[person].id;
+      const p_firm = world.firms.a;
+      expect((await admin.rpc("create_workspace", { p_actor, p_firm, p_name: "Nope" })).error?.code).toBe(code);
+      expect((await admin.rpc("assign_workspace_member", { p_actor, p_workspace: world.workspaces.meridian, p_user: world.people.accountant.id })).error?.code).toBe(code);
+      expect((await admin.rpc("set_member_role", { p_actor, p_firm, p_user: world.people.accountant.id, p_role: "admin" })).error?.code).toBe(code);
+      expect((await admin.rpc("create_invite", { p_actor, p_firm, p_role: "client", p_workspace: world.workspaces.juniper, p_token_hash_hex: hash() })).error?.code).toBe(code);
+      expect((await admin.rpc("list_invites", { p_actor, p_firm })).error?.code).toBe(code);
+    }
+  });
+
+  it("stops an admin from creating an owner or another admin, or changing roles", async () => {
+    const p_actor = world.people.adminA.id;
+    const p_firm = world.firms.a;
+    for (const p_role of ["owner", "admin"] as const) {
+      expect((await admin.rpc("create_invite", { p_actor, p_firm, p_role, p_workspace: null as unknown as string, p_token_hash_hex: hash() })).error?.code).toBe("PD403");
+    }
+    expect((await admin.rpc("set_member_role", { p_actor, p_firm, p_user: p_actor, p_role: "owner" })).error?.code).toBe("PD403");
+    expect((await admin.rpc("set_member_role", { p_actor, p_firm, p_user: world.people.accountant.id, p_role: "admin" })).error?.code).toBe("PD403");
+  });
+
+  it("stops even the owner from granting ownership or demoting themselves", async () => {
+    const p_actor = world.people.ownerA.id;
+    const p_firm = world.firms.a;
+    expect((await admin.rpc("set_member_role", { p_actor, p_firm, p_user: world.people.adminA.id, p_role: "owner" })).error?.code).toBe("PD403");
+    expect((await admin.rpc("set_member_role", { p_actor, p_firm, p_user: p_actor, p_role: "client" })).error?.code).toBe("PD403");
+  });
+});
+
+describe("[14] private storage", () => {
+  const path = `security-test/${randomUUID()}.png`;
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+  beforeAll(async () => {
+    const { error } = await admin.storage.from("documents").upload(path, png, { contentType: "image/png" });
+    if (error) throw error;
+  });
+  afterAll(() => admin.storage.from("documents").remove([path]));
+
+  it("cannot be read, listed, signed, written or deleted by users or anonymous callers", async () => {
+    for (const db of [as.ownerA.db, as.client.db, as.fresh.db, anonymous()]) {
+      const bucket = db.storage.from("documents");
+      expect((await bucket.download(path)).error).toBeTruthy();
+      expect((await bucket.list("security-test")).data ?? []).toEqual([]);
+      expect((await bucket.createSignedUrl(path, 60)).error).toBeTruthy();
+      expect((await bucket.createSignedUploadUrl(`security-test/${randomUUID()}.png`)).error).toBeTruthy();
+      expect((await bucket.upload(`security-test/${randomUUID()}.png`, png, { contentType: "image/png" })).error).toBeTruthy();
+      await bucket.remove([path]);
+      const publicUrl = bucket.getPublicUrl(path).data.publicUrl;
+      expect((await fetch(publicUrl)).ok).toBe(false);
+    }
+    expect((await admin.storage.from("documents").download(path)).error).toBeNull(); // still there
+  });
+});
