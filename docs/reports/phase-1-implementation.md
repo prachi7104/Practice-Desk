@@ -1,6 +1,6 @@
 # Phase 1 report
 
-16 December 2026. Phase 1 is complete except for the OCR check, which needs a Gemini key.
+16 December 2026. Phase 1 is complete.
 
 | | |
 |---|---|
@@ -61,13 +61,46 @@ All ran on the deployed app. The temporary code is in commit `afb996a` and was r
 | Native canvas package on Linux | Pass. Output is byte-identical to the Windows render. |
 | Temporary pieces removed | Pass. 0 scheduled jobs, 0 Vault secrets, 0 stored files, 0 leftover functions, endpoint returns 404. |
 
-The smoke tests ran on Node 26, because an older setting overrode the version pin. The app now pins
-Node 24. The render has not been repeated on Vercel under Node 24; locally it ran on Node 24.
+The first round ran on Node 26, because an older setting overrode the version pin. The app now pins
+Node 24, and the render was repeated on Vercel under 24.24.0: 3 of 3 passed, with identical output, in
+660, 276 and 270 ms. That used a separate, uncommitted deployment, since deleted.
 
 ## OCR
 
-**Not run.** There is no Gemini key, so 0 calls were made and no quota was used. The Cedar handwritten
-log, the scanned PNG and the rotated JPEG are untested, and OCR accuracy is unknown.
+Each image was sent once per model with the same general prompt, which named no vendor or expected
+value. The expected values were typed from the images before any call. "Cells" counts table cells that
+match exactly, ignoring only letter case and spacing.
+
+| Image | Model | Cells | Other printed facts checked | Handwriting | Time |
+|---|---|---|---|---|---|
+| Cedar handwritten log | `gemini-3.5-flash-lite` | 56 of 56 | 6 of 6 | Note correct; scribble marked unreadable | 4.1 s |
+| Cedar handwritten log | `gemini-3.8-flash` | 56 of 56 | 6 of 6 | Note correct; scribble marked unreadable | 59.6 s |
+| Scanned PNG | `gemini-3.5-flash-lite` | 12 of 12 | 7 of 7 | **Missed "Recheck freight"**; scribble marked unreadable | 2.5 s |
+| Rotated JPEG | `gemini-3.5-flash-lite` | 112 of 112 | 13 of 13 | **Wrong**: "hold progressview" for "hold for review", marked legible | 5.5 s |
+| Same invoice, upright PNG | `gemini-3.5-flash-lite` | 112 of 112 | 13 of 13 | Correct | 7.1 s |
+
+It copied the scanned invoice's printed total of 3,250.00 as shown, although the rows add up to 3,240.00.
+
+**Calls:** 23 recorded: 5 answered, 13 returned 503 "high demand" and 5 timed out. One more may have
+been in flight when a batch was stopped. No call returned a quota error, so the daily limit is unknown.
+
+| Model | Answered | Failed |
+|---|---|---|
+| `gemini-3.5-flash-lite` | 4 | 3 |
+| `gemini-3.8-flash` | 1 | 5 |
+| `gemini-4-hydrogen` | 0 | 10 |
+
+**What this means for Phase 2**
+
+- Use `gemini-3.5-flash-lite` for scans. It was accurate on tables and the only dependable one tonight.
+- Straighten pages before reading them. Upright, the same note was read correctly. The model's own
+  rotation answer was wrong (270 instead of 90), so it can't be trusted to choose the turn.
+- A model calling a word legible is not evidence. Handwritten notes need a review flag.
+- Overload is normal. Jobs need retries with delays and a visible "waiting" state, never "not found".
+
+**Limits:** one attempt per image on one evening. The handwriting is a tidy, font-like script, so messy
+real handwriting may do worse. The other image-only pages were not sent, to save quota. Google lists all
+three models as free, but the API does not say whether this key's project has billing enabled.
 
 ## Commands
 
@@ -127,7 +160,7 @@ A separate reviewer read the code without changing it and reported 0 high, 2 med
 
 ## Blockers and limits
 
-- **Gemini key needed** for OCR testing and for Phase 2 extraction of scanned pages.
+- Gemini's free tier was often overloaded during testing, and its daily limit for this key is unknown.
 - Email addresses are not verified. Invites never rely on them. Production needs verification.
 - No ownership transfer, member removal or audit log.
 - Session cookies are readable by scripts, because sign-in runs in the browser.
@@ -154,6 +187,6 @@ until it is restored. Vercel still holds an unused `JOB_RUNNER_SECRET`, which th
 ## Before Phase 2
 
 1. Acceptance of this report.
-2. `GEMINI_API_KEY` in `.env.local`, then the three OCR checks.
-3. Repeat the page render on Vercel under Node 24 with the first job runner deployment.
+2. Confirm in Google AI Studio that the key's project is on the free tier, and note its daily limits.
+3. Add `GEMINI_API_KEY` to the Vercel project when the first code that uses it ships.
 4. Add a `script-src` policy before rendering document text.
