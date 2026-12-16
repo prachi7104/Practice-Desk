@@ -6,6 +6,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Native or worker-loading packages must be required at runtime, not bundled.
   serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist"],
+  // Files PDF.js opens at runtime, which build tracing cannot see. Every route that can start the worker needs them.
+  outputFileTracingIncludes: Object.fromEntries(
+    ["/api/internal/jobs/run", "/api/workspaces/*/uploads/finalize", "/api/documents/*/retry"].map((route) => [
+      route, ["./node_modules/pdfjs-dist/{legacy/build/pdf.worker.mjs,standard_fonts/**,cmaps/**,wasm/**}", "./node_modules/@napi-rs/canvas*/**"],
+    ]),
+  ),
   turbopack: {
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
   },
@@ -17,7 +23,7 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+          // The content security policy is per request, so it is set in src/proxy.ts.
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },

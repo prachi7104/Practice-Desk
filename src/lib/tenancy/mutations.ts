@@ -1,17 +1,12 @@
 import "server-only";
-import { fromDatabase, notFound } from "@/lib/http/errors";
 import type { Role } from "@/lib/auth/guards";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { firstRow, unwrap } from "@/lib/supabase/result";
 import { hashInviteToken, newInviteToken } from "@/lib/invites/token";
 
 // `actor` must come from requireUser(). Each database function re-checks that actor's role in the
 // same transaction as the write, so a role change between guard and write cannot be exploited.
 
-type Result<T> = { data: T | null; error: { code?: string; message?: string } | null };
-const unwrap = <T>({ data, error }: Result<T>): T => {
-  if (error) throw fromDatabase(error);
-  return data as T;
-};
 type Grantable = Exclude<Role, "owner">;
 
 export const createFirm = async (actor: string, name: string) =>
@@ -31,7 +26,7 @@ export const setMemberRole = async (actor: string, firmId: string, userId: strin
 
 export async function createInvite(actor: string, firmId: string, role: Grantable, workspaceId: string | null) {
   const token = newInviteToken();
-  const [row] = unwrap(
+  const row = firstRow(
     await createAdminSupabase().rpc("create_invite", {
       p_actor: actor,
       p_firm: firmId,
@@ -41,7 +36,6 @@ export async function createInvite(actor: string, firmId: string, role: Grantabl
       p_token_hash_hex: hashInviteToken(token),
     }),
   );
-  if (!row) throw notFound();
   return { id: row.id, expiresAt: row.expires_at, token };
 }
 
@@ -52,7 +46,6 @@ export const revokeInvite = async (actor: string, firmId: string, inviteId: stri
   void unwrap(await createAdminSupabase().rpc("revoke_invite", { p_actor: actor, p_firm: firmId, p_invite: inviteId }));
 
 export async function redeemInvite(actor: string, token: string) {
-  const [row] = unwrap(await createAdminSupabase().rpc("redeem_invite", { p_actor: actor, p_token_hash_hex: hashInviteToken(token) }));
-  if (!row) throw notFound();
+  const row = firstRow(await createAdminSupabase().rpc("redeem_invite", { p_actor: actor, p_token_hash_hex: hashInviteToken(token) }));
   return { firmId: row.firm_id, workspaceId: row.workspace_id as string | null, role: row.role };
 }

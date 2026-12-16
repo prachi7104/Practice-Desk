@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { isPlainText } from "@/lib/text";
 
-const name = z.string().trim().min(2).max(120);
+const name = z.string().trim().min(2).max(120).refine(isPlainText);
 const grantableRole = z.enum(["admin", "accountant", "client"]);
 
 // Strict: a request that also carries userId, ownerId or similar is refused.
