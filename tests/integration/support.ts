@@ -35,10 +35,10 @@ export async function sql(statement: string): Promise<string> {
 }
 
 /** Deletes only what this run created. */
-export const cleanUp = () => sql(`
-  with mine as (select id from auth.users where email like '${run}-%'),
-       gone as (delete from public.firms where created_by in (select id from mine))
-  select 1; delete from auth.users where email like '${run}-%';`);
+export async function cleanUp() {
+  await sql(`delete from public.firms where created_by in (select id from auth.users where email like '${run}-%')`);
+  await sql(`delete from auth.users where email like '${run}-%'`);
+}
 
 type Login = { email: string; password: string };
 
