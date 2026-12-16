@@ -3,7 +3,9 @@
 A web app for accounting firms. Each firm keeps its clients in separate workspaces, uploads their
 documents, corrects what was read from them, and asks questions answered only from those documents.
 
-**Status:** Phase 1 of 4. Sign-up, practices, client workspaces, roles and invite links work.
+**Live:** https://practice-desk-sable.vercel.app
+
+**Status:** Phase 1 complete. Sign-up, practices, client workspaces, roles and invite links work.
 Uploading, extraction and questions are not built yet.
 
 ## Run it
