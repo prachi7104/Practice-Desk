@@ -38,10 +38,9 @@ describe("[1] a fresh signup", () => {
   });
 });
 
-it("[2] creating a practice also makes its creator the owner, or creates nothing", async () => {
+it("[2] creating a practice also makes its creator the owner; an unknown creator gets nothing", async () => {
   const { data } = await as.ownerA.db.from("firm_memberships").select("role").eq("firm_id", world.firms.a).eq("user_id", world.people.ownerA.id);
   expect(data).toEqual([{ role: "owner" }]);
-  // The firm insert succeeds first here and the membership insert fails, so the firm must roll back.
   const name = `Orphan ${randomUUID()}`;
   expect((await admin.rpc("create_firm", { p_actor: randomUUID(), p_name: name })).error).toBeTruthy();
   expect(await sql(`select count(*)::int as n from public.firms where name = '${name}'`)).toContain('"n": 0');
@@ -110,8 +109,25 @@ describe("[8, 11] direct writes are refused", () => {
     expect(rowsOf(await snapshot())).toBe(before);
   });
 
-  it("even the server's privileged key cannot write tables directly", async () => {
-    expect((await admin.from("firms").insert({ name: "Bypass" })).error?.code).toBe("42501");
+  it("because the only table permission anyone holds is a filtered read", async () => {
+    // Read from the catalogue, so a grant added by mistake fails here even if a policy hides it.
+    const rows = async (query: string) => JSON.parse(await sql(query)).rows;
+    expect(await rows(`select grantee::text, table_name::text as "table", privilege_type::text as can
+      from information_schema.role_table_grants
+      where table_schema = 'public' and grantee in ('PUBLIC', 'anon', 'authenticated', 'service_role') order by 2`),
+    ).toEqual([...TABLES].sort().map((table) => ({ grantee: "authenticated", table, can: "SELECT" })));
+    expect(await rows(`select relname::text from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity`)).toEqual([]);
+    expect(await rows(`select policyname::text from pg_policies where schemaname in ('public', 'storage') and cmd <> 'SELECT'`)).toEqual([]);
+    expect(await rows(`select p.proname::text from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+      and (not p.prosecdef or p.proconfig is distinct from array['search_path=""'])`)).toEqual([]);
+    expect(await rows(`select p.proname::text from pg_proc p where p.pronamespace = 'public'::regnamespace
+      and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))`)).toEqual([]);
+  });
+
+  it("even for the server's privileged key", async () => {
+    for (const table of [...TABLES, "invites"] as const) {
+      expect((await admin.from(table as "profiles").insert({ created_at: new Date().toISOString() } as never)).error?.code).toBe("42501");
+    }
   });
 });
 
@@ -166,6 +182,8 @@ describe("[11] the mutation functions check the actor's role themselves", () => 
       expect((await admin.rpc("create_workspace", { p_actor, p_firm, p_name: "Nope" })).error?.code).toBe(code);
       expect((await admin.rpc("assign_workspace_member", { p_actor, p_workspace: world.workspaces.meridian, p_user: world.people.accountant.id })).error?.code).toBe(code);
       expect((await admin.rpc("set_member_role", { p_actor, p_firm, p_user: world.people.accountant.id, p_role: "admin" })).error?.code).toBe(code);
+      expect((await admin.rpc("unassign_workspace_member", { p_actor, p_workspace: world.workspaces.juniper, p_user: world.people.client.id })).error?.code).toBe(code);
+      expect((await admin.rpc("revoke_invite", { p_actor, p_firm, p_invite: randomUUID() })).error).toMatchObject({ code, message: code === "PD403" ? "forbidden" : "not_found" });
       expect((await admin.rpc("create_invite", { p_actor, p_firm, p_role: "client", p_workspace: world.workspaces.juniper, p_token_hash_hex: hash() })).error?.code).toBe(code);
       expect((await admin.rpc("list_invites", { p_actor, p_firm })).error?.code).toBe(code);
     }

@@ -1,12 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { publicEnv } from "@/lib/env";
+import { cookieOptions, publicEnv } from "@/lib/env";
 
 /** Refreshes an expiring session. It makes no access decisions; guards and RLS do that. */
 export async function proxy(request: NextRequest) {
   const env = publicEnv();
   let response = NextResponse.next({ request });
   const supabase = createServerClient(env.supabaseUrl, env.supabasePublishableKey, {
+    cookieOptions,
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (updates, headers) => {

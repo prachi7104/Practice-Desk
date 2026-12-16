@@ -49,4 +49,11 @@ jobs:
             echo "JOB_RUNNER_SECRET=$(openssl rand -hex 32)"
           } > .env.local
       - run: npm run build
+      - name: Check that server secrets are not in the browser bundle
+        run: |
+          for name in SUPABASE_SECRET_KEY JOB_RUNNER_SECRET; do
+            value=$(grep "^$name=" .env.local | cut -d= -f2-)
+            test -n "$value"
+            if grep -rqF -- "$value" .next/static; then echo "$name is in the browser bundle"; exit 1; fi
+          done
       - run: npm run test:integration

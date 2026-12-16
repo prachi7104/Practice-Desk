@@ -5,6 +5,9 @@ const schema = z.object({
   supabasePublishableKey: z.string().min(20),
 });
 
+/** Session cookies travel over HTTPS only, except in local development. */
+export const cookieOptions = { secure: process.env.NODE_ENV === "production" };
+
 /** Public configuration. Next.js inlines these two names into browser bundles. */
 export function publicEnv() {
   const parsed = schema.safeParse({

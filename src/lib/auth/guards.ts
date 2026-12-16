@@ -1,4 +1,5 @@
 import "server-only";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { cache } from "react";
 import { z } from "zod";
 import { AppError, forbidden, notFound, unauthenticated } from "@/lib/http/errors";
@@ -16,7 +17,8 @@ const isUuid = (value: string) => z.uuid().safeParse(value).success;
 export const requireUser = cache(async () => {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase.auth.getUser();
-  if (error && error.status !== undefined && error.status >= 500) {
+  // An unreachable Auth server is an outage, not a signed-out user.
+  if (isAuthRetryableFetchError(error) || (error?.status ?? 0) >= 500) {
     throw new AppError(503, "auth_unavailable", "Sign-in is temporarily unavailable.");
   }
   if (!data.user) throw unauthenticated();
