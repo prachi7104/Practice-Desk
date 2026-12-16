@@ -11,7 +11,7 @@ import { listWorkspaces } from "@/lib/tenancy/queries";
 
 export const metadata: Metadata = { title: "Document" };
 
-const WARNINGS = { blank_page: "This page is blank.", image_not_read: "A picture on this page was not read." };
+const WARNINGS = { blank_page: "This page is blank.", image_not_read: "A picture on this page was not read.", signature_not_read: "A digital signature on this page was not read." };
 
 export default async function DocumentPage({ params }: PageProps<"/w/[workspaceId]/documents/[documentId]">) {
   const ids = await params;

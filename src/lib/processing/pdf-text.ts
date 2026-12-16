@@ -8,10 +8,13 @@ import { ProcessingError, type Box, type ExtractedPage, type Extractor, type Lin
 const NAME = "pdfjs-text/1";
 /** A picture this large may hold content the text layer does not mention, such as a scanned annotation. */
 const LARGE_IMAGE = 0.25;
+/** About an A4 page at 600 dpi. Decoding anything larger could exhaust the function's memory. */
+const MAX_IMAGE_PIXELS = 40_000_000;
 /** Smaller pictures are usually logos. They are reported, not treated as a failure. */
 const NOTICEABLE_IMAGE = 0.01;
 
 type Matrix = [number, number, number, number, number, number];
+type Refusal = "vision_not_available" | "unread_content" | "pdf_damaged";
 type Item = { text: string; x: number; y: number; width: number; height: number };
 
 const load = () => import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -33,7 +36,8 @@ export const pdfTextExtractor: Extractor = {
     const task = pdfjs.getDocument({
       data: new Uint8Array(bytes), // PDF.js takes ownership of the array it is given
       standardFontDataUrl: asset("standard_fonts"), cMapUrl: asset("cmaps"), wasmUrl: asset("wasm"), cMapPacked: true,
-      useSystemFonts: false, verbosity: 0,
+      useSystemFonts: false, verbosity: 0, maxImageSize: MAX_IMAGE_PIXELS,
+      stopAtErrors: true, // the default skips whatever it cannot decode, without saying so
     });
     let document: PDFDocumentProxy;
     try {
@@ -50,26 +54,27 @@ export const pdfTextExtractor: Extractor = {
       pageCount: document.numPages,
       close: () => task.destroy(),
       async readPage(number) {
-        let page: PDFPageProxy;
+        let result: ExtractedPage | Refusal;
         try {
-          page = await document.getPage(number);
-        } catch {
-          throw new ProcessingError("permanent", "pdf_damaged", { page: number });
+          const page = await document.getPage(number);
+          result = await readPage(page, pdfjs.OPS);
+          page.cleanup();
+        } catch (error) {
+          const tooLarge = /Image exceeded maximum/.test((error as Error).message);
+          result = tooLarge ? "vision_not_available" : "pdf_damaged";
         }
-        const result = await readPage(page, pdfjs.OPS);
-        page.cleanup();
-        if (!result) throw new ProcessingError("permanent", "vision_not_available", { page: number });
+        if (typeof result === "string") throw new ProcessingError("permanent", result, { page: number });
         return result;
       },
     };
   },
 };
 
-/** The page's text, or null if some of what it shows is not available as text. */
-async function readPage(page: PDFPageProxy, ops: Record<string, number>): Promise<ExtractedPage | null> {
+/** The page's text, or the reason why some of what it shows is not available as text. */
+async function readPage(page: PDFPageProxy, ops: Record<string, number>): Promise<ExtractedPage | Refusal> {
   const viewport = page.getViewport({ scale: 1 });
   const { width, height } = viewport;
-  const [content, operators] = await Promise.all([page.getTextContent(), page.getOperatorList()]);
+  const [content, operators, annotations] = await Promise.all([page.getTextContent(), page.getOperatorList(), page.getAnnotations()]);
 
   const items: Item[] = [];
   for (const item of content.items) {
@@ -81,14 +86,23 @@ async function readPage(page: PDFPageProxy, ops: Record<string, number>): Promis
     items.push({ text, x, y: y - size, width: item.width, height: size });
   }
   const lines = toLines(items, width, height);
-  const { images, draws } = scanOperators(operators, ops, viewport.transform as Matrix, width, height);
-  const characters = lines.map((line) => line.text).join("").replace(/\s/g, "");
-  // Fonts without a character map come out as private-use or replacement characters.
-  const unreadable = (characters.match(/[\uE000-\uF8FF\uFFFD]/g)?.length ?? 0) / Math.max(characters.length, 1);
-  const blank = characters.length === 0;
-  if (images.some(([, , w, h]) => w * h >= LARGE_IMAGE) || unreadable > 0.1 || (blank && draws)) return null;
+  const { images, draws, writes, annotationsWithText } = scanOperators(operators, ops, viewport.transform as Matrix, width, height);
+  // Counted before cleaning: fonts without a character map give control, private-use or replacement characters.
+  const raw = content.items.map((item) => ("str" in item ? item.str : "")).join("").replace(/\s/g, "");
+  const unreadable = (raw.match(/[\p{Cc}\uE000-\uF8FF\uFFFD]/gu)?.length ?? 0) / Math.max(raw.length, 1);
+  const blank = lines.length === 0;
+  if (unreadable > 0.1 || (blank && writes)) return "unread_content";
+
+  // Form values and notes are drawn on top of the page and are not part of its text.
+  const signatures = new Set(annotations.filter(({ fieldType }) => fieldType === "Sig").map(({ id }) => id as string));
+  const filled = annotations.some(({ fieldType, fieldValue, hidden }) => fieldType && !hidden && fieldValue?.length > 0 && fieldValue !== "Off");
+  if (filled || annotationsWithText.some((id) => !signatures.has(id))) return "unread_content";
+
+  // Added up, because scanners and some PDF writers cut one picture into strips.
+  if (images.reduce((sum, [, , w, h]) => sum + w * h, 0) >= LARGE_IMAGE || (blank && draws)) return "vision_not_available";
 
   const warnings: PageWarning[] = blank ? [{ code: "blank_page" }] : [];
+  if (signatures.size > 0) warnings.push({ code: "signature_not_read" });
   for (const box of images) if (box[2] * box[3] >= NOTICEABLE_IMAGE) warnings.push({ code: "image_not_read", box });
   return { method: "text", extractor: NAME, width, height, content: { version: 1, lines }, warnings };
 }
@@ -122,14 +136,17 @@ export function toLines(items: Item[], pageWidth: number, pageHeight: number): L
   }).filter((line) => line.text);
 }
 
-/** Finds where pictures are drawn, by following the page's drawing instructions. */
+/** Finds where pictures are drawn, and whether text is shown, by following the page's drawing instructions. */
 function scanOperators(list: { fnArray: number[]; argsArray: unknown[] }, ops: Record<string, number>, start: Matrix, width: number, height: number) {
   const pictures = new Set([ops.paintImageXObject, ops.paintInlineImageXObject, ops.paintImageMaskXObject]);
   const repeated = new Set([ops.paintImageXObjectRepeat, ops.paintImageMaskXObjectRepeat, ops.paintImageMaskXObjectGroup, ops.paintInlineImageXObjectGroup]);
   const images: Box[] = [];
   const saved: Matrix[] = [];
   let current = start;
+  const annotationsWithText: string[] = [];
   let draws = false;
+  let writes = false;
+  let annotation: string | null = null;
   list.fnArray.forEach((operation, index) => {
     const args = list.argsArray[index] as unknown[] | null;
     if (operation === ops.save) saved.push(current);
@@ -139,7 +156,13 @@ function scanOperators(list: { fnArray: number[]; argsArray: unknown[] }, ops: R
       saved.push(current);
       if (args?.[0]) current = multiply(current, Array.from(args[0] as ArrayLike<number>) as Matrix);
     } else if (operation === ops.paintFormXObjectEnd) current = saved.pop() ?? current;
-    else if (pictures.has(operation)) {
+    else if (operation === ops.beginAnnotation) annotation = String(args?.[0]);
+    else if (operation === ops.endAnnotation) annotation = null;
+    else if (operation === ops.showText) {
+      const visible = (args?.[0] as unknown[]).some((glyph) => Boolean((glyph as { unicode?: string } | null)?.unicode?.trim()));
+      if (visible && annotation) annotationsWithText.push(annotation);
+      writes ||= visible;
+    } else if (pictures.has(operation)) {
       draws = true;
       const [a, b, c, d, e, f] = current; // an image fills the unit square of the current transform
       const xs = [e, e + a, e + c, e + a + c];
@@ -149,5 +172,5 @@ function scanOperators(list: { fnArray: number[]; argsArray: unknown[] }, ops: R
       images.push([left, top, unit(right - left), unit(bottom - top)]);
     } else if (repeated.has(operation) || operation === ops.constructPath || operation === ops.shadingFill) draws = true;
   });
-  return { images, draws };
+  return { images, draws, writes, annotationsWithText };
 }

@@ -46,18 +46,24 @@ describe("reading PDFs", () => {
   });
 
   it.each([
-    ["a page that is only a picture", { image: [0, 0, 612, 792] }, "permanent:vision_not_available"],
-    ["text beside a large picture", { lines: ["Total"], image: [0, 0, 612, 400] }, "permanent:vision_not_available"],
+    ["a page that is only a picture", { images: [[0, 0, 612, 792]] }, "permanent:vision_not_available"],
+    ["text beside a large picture", { lines: ["Total"], images: [[0, 0, 612, 400]] }, "permanent:vision_not_available"],
+    ["text beside a picture cut into strips", { lines: ["Total"], images: [0, 1, 2, 3, 4].map((strip) => [0, strip * 60, 612, 60]) }, "permanent:vision_not_available"],
+    ["a filled-in form field", { lines: ["Amount due"], field: { type: "Tx", text: "4,500.00" } }, "permanent:unread_content"],
+    ["text whose font has no usable characters", { lines: ["Total"], unmapped: "Amount due 4,500.00" }, "permanent:unread_content"],
+    ["nothing but such text", { unmapped: "Amount due" }, "permanent:unread_content"],
+    ["a digital signature", { lines: ["Total"], field: { type: "Sig", text: "Signed by Asha Rao" } }, "accepted"],
     ["shapes with no text", { drawing: true }, "permanent:vision_not_available"],
-    ["text with a small logo", { lines: ["Total"], image: [400, 700, 100, 60] }, "accepted"],
+    ["text with a small logo", { lines: ["Total"], images: [[400, 700, 100, 60]] }, "accepted"],
   ] as const)("never passes off a partly read page as complete: %s", async (_name, page, expected) => {
     expect(await codeOf(readAll(makePdf([page as never])))).toBe(expected);
   });
 
   it("reports what it skipped", async () => {
-    const [logo, blank] = await readAll(makePdf([{ lines: ["Total"], image: [400, 700, 100, 60] }, {}]));
+    const [logo, blank, signed] = await readAll(makePdf([{ lines: ["Total"], images: [[400, 700, 100, 60]] }, {}, { lines: ["Total"], field: { type: "Sig", text: "Signed" } }]));
     expect(logo!.warnings).toMatchObject([{ code: "image_not_read" }]);
     expect(blank).toMatchObject({ content: { lines: [] }, warnings: [{ code: "blank_page" }] });
+    expect(signed!.warnings).toEqual([{ code: "signature_not_read" }]);
   });
 
   it("refuses images until scans can be read", async () => {

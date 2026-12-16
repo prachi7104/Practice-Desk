@@ -7,7 +7,7 @@ export type Line = { text: string; box: Box };
 
 /** Stored in document_pages.content. Add fields under a new version; do not change what these mean. */
 export type PageContent = { version: 1; lines: Line[] };
-export type PageWarning = { code: "blank_page" | "image_not_read"; box?: Box };
+export type PageWarning = { code: "blank_page" | "image_not_read" | "signature_not_read"; box?: Box };
 
 export type ExtractedPage = {
   method: "text" | "vision";

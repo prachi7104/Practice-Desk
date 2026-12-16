@@ -9,6 +9,7 @@ import { createStore, type Job, type Store } from "./store";
 // at 170 s. A lease lasts 180 s from its last renewal, so nobody else can be given the job while the
 // first worker could still be running its current step.
 const BUDGET_MS = 120_000;
+const LAST_CLAIM_MS = 90_000; // leaves time to fetch and open the file
 const OPEN_MS = 20_000;
 const PAGE_MS = 20_000;
 const RENEW_MS = 60_000;
@@ -19,14 +20,18 @@ type Outcome = { result: "ready" | "yielded" | "lease_lost" } | { result: "faile
 
 const log = (event: string, details: object) => console.log(JSON.stringify({ event, ...details })); // ids and codes only
 
-/** Works through due cleanup and jobs until there are none left for it, or its time is up. */
-export async function runWorker(tools: Partial<Tools> = {}, budgetMs = BUDGET_MS) {
-  const deadline = Date.now() + budgetMs;
+/**
+ * Works through due cleanup and jobs until there are none left for it, or its time is up. `startedAt` is
+ * when the request arrived, because that is when Vercel's own limit started counting.
+ */
+export async function runWorker(tools: Partial<Tools> = {}, startedAt = Date.now()) {
+  const deadline = startedAt + BUDGET_MS;
   const { store = createStore(), extractor = pdfTextExtractor, indexer = lineIndexer } = tools;
   const outcomes: Outcome[] = [];
   try {
-    while (Date.now() < deadline) {
+    while (true) {
       await cleanUp(store);
+      if (Date.now() >= startedAt + LAST_CLAIM_MS) break;
       const job = await store.claim();
       if (!job) break;
       const started = Date.now();
