@@ -142,18 +142,18 @@ describe("[10] the database itself refuses cross-firm links", () => {
     ["a mismatched firm id", () => [world.firms.b, world.workspaces.meridian, world.people.accountant.id]],
   ])("%s", async (_name, ids) => {
     const [firm, workspace, user] = ids();
-    await expect(sql(`insert into public.workspace_memberships (firm_id, workspace_id, user_id) values ('${firm}', '${workspace}', '${user}')`)).rejects.toThrow("23503");
+    await expect(sql(`insert into public.workspace_memberships (firm_id, workspace_id, user_id) values ('${firm}', '${workspace}', '${user}')`)).rejects.toThrow("violates foreign key constraint");
   });
 
   it("an invite pointing at another firm's workspace", async () => {
     await expect(sql(`insert into public.invites (firm_id, workspace_id, role, token_hash, created_by)
-      values ('${world.firms.a}', '${world.workspaces.cedar}', 'client', decode('${hash()}', 'hex'), '${world.people.ownerA.id}')`)).rejects.toThrow("23503");
+      values ('${world.firms.a}', '${world.workspaces.cedar}', 'client', decode('${hash()}', 'hex'), '${world.people.ownerA.id}')`)).rejects.toThrow("violates foreign key constraint");
   });
 
   it("a second owner, or an owner invite", async () => {
-    await expect(sql(`insert into public.firm_memberships values ('${world.firms.a}', '${world.people.ownerB.id}', 'owner')`)).rejects.toThrow("23505");
+    await expect(sql(`insert into public.firm_memberships values ('${world.firms.a}', '${world.people.ownerB.id}', 'owner')`)).rejects.toThrow("violates unique constraint");
     await expect(sql(`insert into public.invites (firm_id, role, token_hash, created_by)
-      values ('${world.firms.a}', 'owner', decode('${hash()}', 'hex'), '${world.people.ownerA.id}')`)).rejects.toThrow("23514");
+      values ('${world.firms.a}', 'owner', decode('${hash()}', 'hex'), '${world.people.ownerA.id}')`)).rejects.toThrow("violates check constraint");
   });
 });
 

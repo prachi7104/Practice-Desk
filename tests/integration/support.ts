@@ -30,7 +30,7 @@ export async function sql(statement: string): Promise<string> {
     return (await promisify(execFile)(process.execPath, args)).stdout;
   } catch (error) {
     const { stdout, stderr } = error as { stdout: string; stderr: string };
-    throw new Error(stdout + stderr); // includes the SQLSTATE, which the tests assert on
+    throw new Error(stdout + stderr); // names the violated constraint, which the tests assert on
   }
 }
 
