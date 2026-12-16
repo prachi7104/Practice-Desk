@@ -9,6 +9,7 @@ import { admin, anonymous, cleanUp, createTestWorld, emailFor, newPassword, rows
 let world: World;
 const as = {} as Record<"ownerA" | "adminA" | "accountant" | "client" | "ownerB" | "fresh", Session>;
 const TABLES = ["profiles", "firms", "firm_memberships", "workspaces", "workspace_memberships"] as const;
+const DOCUMENT_TABLES = ["documents", "document_pages", "chunks"] as const;
 const hash = () => randomBytes(32).toString("hex");
 const names = (rows: { name: string }[] | null) => rows?.map((row) => row.name).sort();
 
@@ -81,7 +82,7 @@ describe("[3-6, 7] reads follow row-level security", () => {
   });
 
   it("anonymous callers cannot read any table", async () => {
-    for (const table of [...TABLES, "invites"] as const) expect((await anonymous().from(table).select("*")).error?.code).toBe("42501");
+    for (const table of [...TABLES, ...DOCUMENT_TABLES, "invites"] as const) expect((await anonymous().from(table).select("*")).error?.code).toBe("42501");
   });
 
   it("nobody can read invites through the Data API", async () => {
@@ -94,10 +95,13 @@ describe("[8, 11] direct writes are refused", () => {
     const snapshot = () => rows(`select role::text, user_id from public.firm_memberships where firm_id = '${world.firms.a}' order by user_id`);
     const before = await snapshot();
     for (const { db } of Object.values(as)) {
-      for (const table of [...TABLES, "invites"] as const) {
-        const anyTable = db.from(table as "profiles"); // created_at exists on all six, so only permissions can refuse
-        expect((await anyTable.insert({ created_at: new Date().toISOString() } as never)).error?.code).toBe("42501");
-        expect((await anyTable.delete().not("created_at", "is", null)).error?.code).toBe("42501");
+      for (const table of [...TABLES, ...DOCUMENT_TABLES, "invites"] as const) {
+        // firm_id or id exists on every one, so only permissions can refuse.
+        const column = table === "profiles" || table === "firms" ? "id" : "firm_id";
+        const anyTable = db.from(table as "profiles");
+        expect((await anyTable.insert({ [column]: randomUUID() } as never)).error?.code).toBe("42501");
+        expect((await anyTable.update({ [column]: randomUUID() } as never).eq(column as "id", randomUUID())).error?.code).toBe("42501");
+        expect((await anyTable.delete().eq(column as "id", randomUUID())).error?.code).toBe("42501");
       }
     }
     const self = world.people.accountant.id;
@@ -113,13 +117,23 @@ describe("[8, 11] direct writes are refused", () => {
     expect(await rows(`select grantee::text, table_name::text as "table", privilege_type::text as can
       from information_schema.role_table_grants
       where table_schema = 'public' and grantee in ('PUBLIC', 'anon', 'authenticated', 'service_role') order by 2`),
-    ).toEqual([...TABLES].sort().map((table) => ({ grantee: "authenticated", table, can: "SELECT" })));
-    expect(await rows(`select relname::text from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity`)).toEqual([]);
+    ).toEqual([...TABLES, "document_pages", "chunks"].sort().map((table) => ({ grantee: "authenticated", table, can: "SELECT" })));
+    // documents is granted column by column, so the storage path and hash never reach a browser.
+    expect(await rows(`select distinct grantee::text, privilege_type::text as can from information_schema.role_column_grants
+      where table_schema = 'public' and table_name = 'documents' and grantee in ('PUBLIC', 'anon', 'authenticated', 'service_role')`)).toEqual([{ grantee: "authenticated", can: "SELECT" }]);
+    for (const column of ["storage_path", "sha256"]) expect((await as.ownerA.db.from("documents").select(column as "id")).error?.code).toBe("42501");
+    expect(await rows(`select table_name::text from information_schema.role_table_grants
+      where table_schema = 'private' and grantee in ('PUBLIC', 'anon', 'authenticated', 'service_role')`)).toEqual([]);
+    expect(await rows(`select relname::text from pg_class where relnamespace in ('public'::regnamespace, 'private'::regnamespace) and relkind = 'r' and not relrowsecurity`)).toEqual([]);
     expect(await rows(`select policyname::text from pg_policies where schemaname in ('public', 'storage') and cmd <> 'SELECT'`)).toEqual([]);
     expect(await rows(`select p.proname::text from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
       and (not p.prosecdef or p.proconfig is distinct from array['search_path=""'])`)).toEqual([]);
     expect(await rows(`select p.proname::text from pg_proc p where p.pronamespace = 'public'::regnamespace
       and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))`)).toEqual([]);
+    // Row-level security helpers are the only private functions a signed-in user may run, and the server key runs none.
+    expect(await rows(`select p.proname::text as f from pg_proc p where p.pronamespace = 'private'::regnamespace
+      and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('service_role', p.oid, 'execute')) order by 1`),
+    ).toEqual(["i_can_access_workspace", "i_can_read_output", "i_manage_firm", "i_manage_user", "my_firm_role"].map((f) => ({ f })));
   });
 
   it("even for the server's privileged key", async () => {
@@ -143,8 +157,17 @@ it("[9] ordinary users cannot call the privileged functions, even naming a real 
       db.rpc("list_invites", { p_actor, p_firm }),
       db.rpc("revoke_invite", { p_actor, p_firm, p_invite: randomUUID() }),
       db.rpc("redeem_invite", { p_actor, p_token_hash_hex: hash() }),
+      db.rpc("init_upload", { p_actor, p_workspace: world.workspaces.juniper, p_filename: "a.pdf", p_media_type: "application/pdf", p_size: 1 }),
+      db.rpc("finalize_upload", { p_actor, p_workspace: world.workspaces.juniper, p_upload: randomUUID(), p_path: "x", p_sha256_hex: hash(), p_size: 1, p_media_type: "application/pdf" }),
+      db.rpc("get_document_source", { p_actor, p_document: randomUUID() }),
+      db.rpc("retry_document", { p_actor, p_document: randomUUID() }),
+      db.rpc("claim_job"),
+      db.rpc("claim_cleanup", { p_limit: 1 }),
+      db.rpc("publish_document", { p_job: randomUUID(), p_lease: randomUUID(), p_chunk_count: 1 }),
     ]);
-    expect(attempts.map(({ error }) => error?.code)).toEqual(Array(9).fill("42501"));
+    expect(attempts.map(({ error }) => error?.code)).toEqual(Array(16).fill("42501"));
+    // The internal tables are in a schema the Data API does not serve at all.
+    for (const table of ["jobs", "uploads", "storage_cleanup", "limits"]) expect((await db.schema("private" as "public").from(table as "profiles").select("*")).error).toBeTruthy();
   }
 });
 

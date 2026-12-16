@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { World } from "../../scripts/world";
-import { admin, cleanUp, createTestWorld, emailFor, http, newPassword, rows, signIn, sql, type Session } from "./support";
+import { admin, cleanUp, createTestWorld, emailFor, http, isLocal, newPassword, rows, signIn, sql, type Session } from "./support";
 
 // Drives the running app over HTTP with real session cookies.
 
@@ -164,6 +164,21 @@ describe("[12] invites", () => {
     const { data } = await temporary.db.auth.getUser();
     expect((await as.ownerA.http(`/api/firms/${world.firms.a}/members/${data.user!.id}`, { method: "PATCH", body: { role: "accountant" } })).status).toBe(200);
     expect((await redeem(as.outsider2, token)).data.error.code).toBe("invite_revoked");
+    // For good: promoting the same person again does not bring the link back.
+    expect((await as.ownerA.http(`/api/firms/${world.firms.a}/members/${data.user!.id}`, { method: "PATCH", body: { role: "admin" } })).status).toBe(200);
+    expect((await redeem(as.outsider2, token)).data.error.code).toBe("invite_revoked");
+    expect((await rows(`select 1 from public.invites where created_by = '${data.user!.id}' and revoked_at is null`))).toEqual([]);
+  });
+
+  it("last seven days, and leave the list once used up, withdrawn or expired", async () => {
+    const path = `/api/firms/${world.firms.a}/invites`;
+    const { data } = await as.ownerA.http(path, { method: "POST", body: { role: "accountant" } });
+    expect(Date.parse(data.expiresAt) - Date.now()).toBeGreaterThan(7 * 86_400_000 - 120_000);
+    expect(Date.parse(data.expiresAt) - Date.now()).toBeLessThan(7 * 86_400_000 + 120_000);
+    const listed = async () => (await as.ownerA.http(path)).data.invites.some((invite: { id: string }) => invite.id === data.id);
+    expect(await listed()).toBe(true);
+    await sql(`update public.invites set expires_at = now() where id = '${data.id}'`);
+    expect(await listed()).toBe(false);
   });
 
   it("[13] concurrent redemptions of one link let exactly one person in", async () => {
@@ -201,6 +216,20 @@ describe("[12] invites", () => {
 });
 
 describe("role changes", () => {
+  it("a write that races a demotion waits for it, then is refused", async () => {
+    const person = await newUser("racer");
+    await redeem(person, await invite(as.ownerA, { role: "admin" }));
+    const p_actor = (await person.db.auth.getUser()).data.user!.id;
+    const demotion = sql(`do $$ begin perform public.set_member_role('${world.people.ownerA.id}', '${world.firms.a}', '${p_actor}', 'accountant'); perform pg_sleep(5); end $$`);
+    while ((await rows(`select 1 from pg_stat_activity where pid <> pg_backend_pid() and wait_event = 'PgSleep' and query like '%${p_actor}%'`)).length === 0);
+    const racing = await Promise.all([
+      admin.rpc("create_workspace", { p_actor, p_firm: world.firms.a, p_name: "Raced" }),
+      admin.rpc("create_invite", { p_actor, p_firm: world.firms.a, p_role: "accountant", p_workspace: null as unknown as string, p_token_hash_hex: randomBytes(32).toString("hex") }),
+    ]);
+    await demotion;
+    expect(racing.map(({ error }) => error?.code)).toEqual(["PD403", "PD403"]);
+  });
+
   it("drop old client assignments, so a later demotion does not restore them", async () => {
     const person = await newUser("promoted");
     await redeem(person, await invite(as.ownerA, { role: "accountant", workspaceId: world.workspaces.intake }));
@@ -258,5 +287,70 @@ describe("[15] nothing is cached or stale across users", () => {
     const out = await as.ownerB.http("/api/auth/signout", { method: "POST" });
     expect(out.headers.get("set-cookie")).toMatch(/Max-Age=0/);
     expect((await http("/api/firms", { cookie })).status).toBe(401);
+  });
+});
+
+describe("names", () => {
+  it("that mislead or cannot be stored are the caller's mistake, not a server error", async () => {
+    for (const name of ["ab\u0000cd", "ab\ud800cd", "\u200b\u200b\u200b", "invoice\u202efdp"]) {
+      expect((await as.ownerA.http(`/api/firms/${world.firms.a}/workspaces`, { method: "POST", body: { name } })).status).toBe(400);
+      expect((await admin.rpc("create_workspace", { p_actor: world.people.ownerA.id, p_firm: world.firms.a, p_name: name })).error).toBeTruthy();
+    }
+  });
+
+  it("from sign-up are cleaned, because sign-up does not pass through the app", async () => {
+    const { data } = await admin.auth.admin.createUser({ email: emailFor("sneaky"), password: newPassword(), email_confirm: true, user_metadata: { display_name: "Asha\u202eoaR" } });
+    const [profile] = await rows<{ display_name: string }>(`select display_name from public.profiles where id = '${data.user!.id}'`);
+    expect(profile!.display_name).toMatch(/^pd-test-/);
+  });
+});
+
+describe("account protection", () => {
+  it("pages allow only scripts carrying a fresh nonce", async () => {
+    const policies = [];
+    for (const path of ["/signin", "/signin", "/no-such-page"]) {
+      const page = await http(path);
+      const policy = page.headers.get("content-security-policy")!;
+      expect(policy).not.toMatch(/unsafe-inline|unsafe-eval/);
+      const nonce = /script-src 'self' 'nonce-([^']+)' 'strict-dynamic'/.exec(policy)![1]!;
+      const scripts = page.text.match(/<script[^>]*>/g)!;
+      expect(scripts.length).toBeGreaterThan(0);
+      for (const script of scripts) expect(script).toContain(`nonce="${nonce}"`);
+      policies.push(nonce);
+    }
+    expect(new Set(policies).size).toBe(3);
+  });
+
+  it("a session alone cannot change the password", async () => {
+    const login = { email: emailFor("victim"), password: newPassword() };
+    await admin.auth.admin.createUser({ ...login, email_confirm: true });
+    const { db } = await signIn(login);
+    const next = newPassword();
+    expect((await db.auth.updateUser({ password: next })).error).toBeTruthy();
+    expect((await db.auth.updateUser({ password: next, current_password: "not the password" })).error).toBeTruthy();
+    expect((await db.auth.updateUser({ password: next, current_password: login.password })).error).toBeNull();
+    await signIn({ email: login.email, password: next });
+  });
+});
+
+it("one person can own five practices", async () => {
+  const person = await newUser("founder");
+  const results = await Promise.all(Array.from({ length: 8 }, (_, index) => person.http("/api/firms", { method: "POST", body: { name: `Practice ${index}` } })));
+  expect(results.map(({ status }) => status).sort()).toEqual([201, 201, 201, 201, 201, 409, 409, 409]);
+  expect(results.find(({ status }) => status === 409)!.data.error.code).toBe("limit_firms");
+});
+
+// Changes a policy, so it only runs on a throwaway database.
+describe.runIf(isLocal)("with the workspace policy broken open", () => {
+  beforeAll(() => sql(`alter policy read_accessible on public.workspaces using (true)`));
+  afterAll(() => sql(`alter policy read_accessible on public.workspaces using (private.i_can_access_workspace(id))`));
+
+  it("the route guard still refuses unassigned colleagues and other practices", async () => {
+    const path = `/api/workspaces/${world.workspaces.meridian}`;
+    expect((await as.accountant.db.from("workspaces").select("id").eq("id", world.workspaces.meridian)).data).toHaveLength(1); // the policy really is open
+    expect((await as.accountant.http(path)).status).toBe(404);
+    expect((await as.accountant.http(`${path}/documents`)).status).toBe(404);
+    expect((await as.accountant.http(`/w/${world.workspaces.meridian}`)).status).toBe(404);
+    expect((await as.ownerA.http(path)).status).toBe(200);
   });
 });

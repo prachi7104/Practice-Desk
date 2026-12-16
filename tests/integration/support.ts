@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { promisify } from "node:util";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
@@ -9,7 +9,7 @@ import { createWorld } from "../../scripts/world";
 const PROJECT = "uklwdmjdqydhudikczws";
 const env = (name: string) => process.env[name] ?? (() => { throw new Error(`${name} is not set`); })();
 const url = env("NEXT_PUBLIC_SUPABASE_URL");
-const isLocal = /^http:\/\/(127\.0\.0\.1|localhost):/.test(url);
+export const isLocal = /^http:\/\/(127\.0\.0\.1|localhost):/.test(url);
 // These tests create and delete users. They only ever run against this project or a local stack.
 if (!isLocal && url !== `https://${PROJECT}.supabase.co`) throw new Error(`Refusing to run against ${url}`);
 
@@ -43,6 +43,32 @@ export async function rows<T = Record<string, unknown>>(query: string): Promise<
 export async function cleanUp() {
   await sql(`delete from public.firms where created_by in (select id from auth.users where email like '${run}-%')`);
   await sql(`delete from auth.users where email like '${run}-%'`);
+}
+
+/** Job tests claim from the shared queue, so they need a database no live worker is using. */
+export const ownsQueue = isLocal || process.env.ISOLATED_JOBS === "1";
+
+/** A document and its queued job, made through the same functions the app uses. */
+export async function addDocument(actor: string, workspace: string, bytes: Buffer, { filename = "test.pdf", store = false } = {}) {
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const who = { p_actor: actor, p_workspace: workspace };
+  const one = async <T>(query: PromiseLike<{ data: T[] | null; error: { message: string } | null }>) => {
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    return data![0]!;
+  };
+  const upload = await one(admin.rpc("init_upload", { ...who, p_filename: filename, p_media_type: "application/pdf", p_size: bytes.length }));
+  const p_upload = upload.upload_id;
+  const staged = await one(admin.rpc("stage_upload", { ...who, p_upload, p_sha256_hex: sha256, p_size: bytes.length }));
+  if (staged.document_id) return staged.document_id;
+  if (store) {
+    const { error } = await admin.storage.from("documents").upload(staged.path, bytes, { contentType: "application/pdf" });
+    if (error) throw error;
+  }
+  const done = await one(admin.rpc("finalize_upload", { ...who, p_upload, p_path: staged.path, p_sha256_hex: sha256, p_size: bytes.length, p_media_type: "application/pdf" }));
+  // No token was issued here, so nothing can arrive at the incoming path and its hold can go.
+  await admin.rpc("complete_cleanup", { p_path: upload.path, p_action: "delete" });
+  return done.document_id;
 }
 
 type Login = { email: string; password: string };
