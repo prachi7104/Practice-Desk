@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { AppHeader } from "@/components/app/app-header";
 import { InviteManager } from "@/components/app/invite-manager";
 import { MembersTable } from "@/components/app/members-table";
@@ -5,6 +6,8 @@ import { MANAGERS, requireFirm, requireRole, requireUser } from "@/lib/auth/guar
 import { guardPage } from "@/lib/auth/page";
 import { listInvites } from "@/lib/tenancy/mutations";
 import { listMembers, listWorkspaces } from "@/lib/tenancy/queries";
+
+export const metadata: Metadata = { title: "People" };
 
 export default async function MembersPage({ params }: PageProps<"/firms/[firmId]/members">) {
   const { firmId } = await params;

@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { AppHeader } from "@/components/app/app-header";
 import { requireUser, requireWorkspace } from "@/lib/auth/guards";
 import { guardPage } from "@/lib/auth/page";
 import { listWorkspaces } from "@/lib/tenancy/queries";
+
+export const metadata: Metadata = { title: "Client workspace" };
 
 export default async function WorkspacePage({ params }: PageProps<"/w/[workspaceId]">) {
   const { workspaceId } = await params;

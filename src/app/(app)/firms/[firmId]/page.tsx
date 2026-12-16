@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AppHeader } from "@/components/app/app-header";
 import { NameForm } from "@/components/app/name-form";
 import { MANAGERS, requireFirm, requireUser } from "@/lib/auth/guards";
 import { guardPage } from "@/lib/auth/page";
 import { listWorkspaces } from "@/lib/tenancy/queries";
+
+export const metadata: Metadata = { title: "Clients" };
 
 export default async function FirmPage({ params }: PageProps<"/firms/[firmId]">) {
   const { firmId } = await params;
