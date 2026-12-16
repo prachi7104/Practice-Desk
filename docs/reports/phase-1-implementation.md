@@ -63,7 +63,8 @@ All ran on the deployed app. The temporary code is in commit `afb996a` and was r
 
 The first round ran on Node 26, because an older setting overrode the version pin. The app now pins
 Node 24, and the render was repeated on Vercel under 24.24.0: 3 of 3 passed, with identical output, in
-660, 276 and 270 ms. That used a separate, uncommitted deployment, since deleted.
+660, 276 and 270 ms. That used two separate, uncommitted deployments that were never given the live
+address. They still exist, behind Vercel sign-in, because deleting them needs the account owner.
 
 ## OCR
 
