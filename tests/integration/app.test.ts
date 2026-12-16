@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { World } from "../../scripts/world";
-import { admin, cleanUp, createTestWorld, emailFor, http, newPassword, signIn, sql, type Session } from "./support";
+import { admin, cleanUp, createTestWorld, emailFor, http, newPassword, rows, signIn, sql, type Session } from "./support";
 
 // Drives the running app over HTTP with real session cookies.
 
@@ -183,7 +183,7 @@ describe("[12] invites", () => {
     // Another transaction holds the invite row while three people try to use it. Six seconds stays
     // under the API's 8-second statement limit, so nobody times out waiting.
     const held = sql(`with held as (select id from public.invites where token_hash = decode('${p_token_hash_hex}', 'hex') for update) select pg_sleep(6) from held`);
-    const waiting = (condition: string) => sql(`select count(*)::int as n from pg_stat_activity where pid <> pg_backend_pid() and ${condition}`).then((text) => JSON.parse(text).rows[0].n as number);
+    const waiting = async (condition: string) => (await rows<{ n: number }>(`select count(*)::int as n from pg_stat_activity where pid <> pg_backend_pid() and ${condition}`))[0]!.n;
     while ((await waiting("wait_event = 'PgSleep' and query like '%public.invites%'")) === 0);
     const attempts = Promise.all(ids.map((p_actor) => admin.rpc("redeem_invite", { p_actor, p_token_hash_hex }).then((result) => result)));
     expect(await waiting("wait_event_type = 'Lock' and query like '%redeem_invite%'")).toBe(3);
@@ -194,9 +194,9 @@ describe("[12] invites", () => {
 
   it("store no token, only its hash", async () => {
     const token = await invite(as.ownerA, { role: "accountant" });
-    const rows = await sql(`select encode(token_hash, 'hex') as h from public.invites where firm_id = '${world.firms.a}'`);
-    expect(rows).toContain(await hashOf(token));
-    expect(rows).not.toContain(token);
+    const stored = await sql(`select encode(token_hash, 'hex') as h from public.invites where firm_id = '${world.firms.a}'`);
+    expect(stored).toContain(await hashOf(token));
+    expect(stored).not.toContain(token);
   });
 });
 

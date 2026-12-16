@@ -25,13 +25,18 @@ export const createTestWorld = () => createWorld(admin, emailFor, newPassword);
 /** Runs SQL as the database owner, to prove constraints hold even without RLS in the way. */
 export async function sql(statement: string): Promise<string> {
   const target = isLocal ? [] : [`--remote=${PROJECT}`];
-  const args = ["node_modules/supabase/dist/supabase.js", "db", "query", ...target, "--yes", "--output-format", "json", statement];
+  const args = ["node_modules/supabase/dist/supabase.js", "db", "query", ...target, "--yes", "--agent", "no", "--output-format", "json", statement];
   try {
     return (await promisify(execFile)(process.execPath, args)).stdout;
   } catch (error) {
     const { stdout, stderr } = error as { stdout: string; stderr: string };
     throw new Error(stdout + stderr); // names the violated constraint, which the tests assert on
   }
+}
+
+/** The rows a query returns. */
+export async function rows<T = Record<string, unknown>>(query: string): Promise<T[]> {
+  return JSON.parse(await sql(query));
 }
 
 /** Deletes only what this run created. */

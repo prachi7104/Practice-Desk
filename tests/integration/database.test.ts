@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { World } from "../../scripts/world";
-import { admin, anonymous, cleanUp, createTestWorld, emailFor, newPassword, signIn, sql, type Session } from "./support";
+import { admin, anonymous, cleanUp, createTestWorld, emailFor, newPassword, rows, signIn, sql, type Session } from "./support";
 
 // Numbers in brackets refer to the Phase 1 security test list. Every "user" below is an ordinary
 // signed-in session holding the public key; the privileged client is only used to set things up.
@@ -43,7 +43,7 @@ it("[2] creating a practice also makes its creator the owner; an unknown creator
   expect(data).toEqual([{ role: "owner" }]);
   const name = `Orphan ${randomUUID()}`;
   expect((await admin.rpc("create_firm", { p_actor: randomUUID(), p_name: name })).error).toBeTruthy();
-  expect(await sql(`select count(*)::int as n from public.firms where name = '${name}'`)).toContain('"n": 0');
+  expect(await rows(`select id from public.firms where name = '${name}'`)).toEqual([]);
 });
 
 describe("[3-6, 7] reads follow row-level security", () => {
@@ -91,9 +91,8 @@ describe("[3-6, 7] reads follow row-level security", () => {
 
 describe("[8, 11] direct writes are refused", () => {
   it("for every role on every table", async () => {
-    const snapshot = () => sql(`select role::text, user_id from public.firm_memberships where firm_id = '${world.firms.a}' order by user_id`);
-    const rowsOf = (text: string) => JSON.stringify(JSON.parse(text).rows);
-    const before = rowsOf(await snapshot());
+    const snapshot = () => rows(`select role::text, user_id from public.firm_memberships where firm_id = '${world.firms.a}' order by user_id`);
+    const before = await snapshot();
     for (const { db } of Object.values(as)) {
       for (const table of [...TABLES, "invites"] as const) {
         const anyTable = db.from(table as "profiles"); // created_at exists on all six, so only permissions can refuse
@@ -106,12 +105,11 @@ describe("[8, 11] direct writes are refused", () => {
     expect((await as.accountant.db.from("firm_memberships").upsert({ firm_id: world.firms.a, user_id: self, role: "owner" })).error?.code).toBe("42501");
     expect((await as.fresh.db.from("firm_memberships").insert({ firm_id: world.firms.a, user_id: world.people.ownerB.id, role: "admin" })).error?.code).toBe("42501");
     expect((await as.client.db.from("workspace_memberships").insert({ firm_id: world.firms.a, workspace_id: world.workspaces.meridian, user_id: world.people.client.id })).error?.code).toBe("42501");
-    expect(rowsOf(await snapshot())).toBe(before);
+    expect(await snapshot()).toEqual(before);
   });
 
   it("because the only table permission anyone holds is a filtered read", async () => {
     // Read from the catalogue, so a grant added by mistake fails here even if a policy hides it.
-    const rows = async (query: string) => JSON.parse(await sql(query)).rows;
     expect(await rows(`select grantee::text, table_name::text as "table", privilege_type::text as can
       from information_schema.role_table_grants
       where table_schema = 'public' and grantee in ('PUBLIC', 'anon', 'authenticated', 'service_role') order by 2`),
