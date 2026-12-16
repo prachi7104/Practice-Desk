@@ -1,6 +1,7 @@
 # Phase 1 report
 
-16 December 2026. Phase 1 is complete.
+16 December 2026. Phase 1 is complete. Corrected on 17 December after the [review](phase-1-review.md):
+the scheduler count, what the OCR scores cover, and the password and token limits.
 
 | | |
 |---|---|
@@ -52,7 +53,7 @@ All ran on the deployed app. The temporary code is in commit `afb996a` and was r
 |---|---|
 | Server reaches Supabase | Pass. `/api/health` returns `reachable`. |
 | `pg_cron`, `pg_net`, Vault | Pass. Versions 1.6.4, 0.20.4 and 0.3.2. |
-| Scheduler calls a Vercel function | Pass. 4 of 4 one-minute runs recorded, all HTTP 200, on 4 separate invocations. |
+| Scheduler calls a Vercel function | Pass. 5 of 5 one-minute runs, all HTTP 200, on 5 separate invocations. This first said 4 of 4. |
 | Scheduler delay | 385 ms on average and 636 ms at most, from the database sending to the function recording |
 | Runs without a browser | Pass. `pg_cron` starts each request from the database; Vercel returned its own request ids. |
 | Rejects callers without the secret | Pass. Missing, wrong and malformed credentials all got 401 on both endpoints. |
@@ -79,6 +80,11 @@ match exactly, ignoring only letter case and spacing.
 | Scanned PNG | `gemini-3.5-flash-lite` | 12 of 12 | 7 of 7 | **Missed "Recheck freight"**; scribble marked unreadable | 2.5 s |
 | Rotated JPEG | `gemini-3.5-flash-lite` | 112 of 112 | 13 of 13 | **Wrong**: "hold progressview" for "hold for review", marked legible | 5.5 s |
 | Same invoice, upright PNG | `gemini-3.5-flash-lite` | 112 of 112 | 13 of 13 | Correct | 7.1 s |
+
+**These scores do not mean the whole page was right.** They cover the table cells and a short list of facts I
+chose. On the rotated JPEG the model also changed printed text outside that list: "support matching detached
+pages." became "support matching delayed progressview". A page can score 100% on its table and still contain
+invented words.
 
 It copied the scanned invoice's printed total of 3,250.00 as shown, although the rows add up to 3,240.00.
 
@@ -165,6 +171,8 @@ A separate reviewer read the code without changing it and reported 0 high, 2 med
 - Email addresses are not verified. Invites never rely on them. Production needs verification.
 - No ownership transfer, member removal or audit log.
 - Session cookies are readable by scripts, because sign-in runs in the browser.
+- At this point a password could be changed without giving the old one. Fixed in Phase 2.
+- A copied access token works against the Data API for up to an hour after sign-out.
 - Rate limiting covers Supabase sign-in and sign-up only.
 - Integration tests use the same Supabase project as the demo data. They delete only their own users,
   but an interrupted run can leave test accounts behind.
