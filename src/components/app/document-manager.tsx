@@ -126,7 +126,7 @@ export function DocumentManager({ workspaceId, workspaceName, canRetry, initial 
                   const { label, detail } = describeStatus(document);
                   return (
                     <TableRow key={document.id}>
-                      <TableCell className="max-w-72 whitespace-normal break-words align-top font-medium">
+                      <TableCell className="min-w-28 max-w-72 whitespace-normal align-top font-medium wrap-anywhere">
                         {document.status === "ready"
                           ? <Link href={`/w/${workspaceId}/documents/${document.id}`} className="underline-offset-4 hover:underline">{document.filename}</Link>
                           : document.filename}
