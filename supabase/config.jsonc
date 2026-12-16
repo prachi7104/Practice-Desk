@@ -18,7 +18,10 @@
       "enabled": true,
       // Prototype decision: reviewers must be able to sign up without an inbox. Because addresses
       // are unverified, nothing in the app may treat an email as proof of identity.
-      "enable_confirmations": false
+      "enable_confirmations": false,
+      // A stolen session alone must not be enough to take over an account.
+      "secure_password_change": true,
+      "require_current_password": true
     }
   }
 }

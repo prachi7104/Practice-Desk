@@ -14,6 +14,206 @@ export type Database = {
   }
   public: {
     Tables: {
+      chunks: {
+        Row: {
+          document_id: string
+          firm_id: string
+          generation: number
+          line_end: number
+          line_start: number
+          page_no: number
+          search: unknown
+          seq: number
+          text: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          document_id: string
+          firm_id: string
+          generation: number
+          line_end: number
+          line_start: number
+          page_no: number
+          search?: never
+          seq: number
+          text: string
+          workspace_id: string
+        }
+        Update: {
+          document_id?: string
+          firm_id?: string
+          generation?: number
+          line_end?: number
+          line_start?: number
+          page_no?: number
+          search?: never
+          seq?: number
+          text?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chunks_document_id_page_no_fkey"
+            columns: ["document_id", "page_no"]
+            isOneToOne: false
+            referencedRelation: "document_pages"
+            referencedColumns: ["document_id", "page_no"]
+          },
+          {
+            foreignKeyName: "chunks_firm_id_workspace_id_document_id_fkey"
+            columns: ["firm_id", "workspace_id", "document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["firm_id", "workspace_id", "id"]
+          },
+        ]
+      }
+      document_pages: {
+        Row: {
+          content: NonNullable<Json>
+          created_at: string
+          document_id: string
+          extractor: string
+          firm_id: string
+          height: number
+          method: string
+          page_no: number
+          warnings: NonNullable<Json>
+          width: number
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content: NonNullable<Json>
+          created_at?: string
+          document_id: string
+          extractor: string
+          firm_id: string
+          height: number
+          method: string
+          page_no: number
+          warnings?: NonNullable<Json>
+          width: number
+          workspace_id: string
+        }
+        Update: {
+          content?: NonNullable<Json>
+          created_at?: string
+          document_id?: string
+          extractor?: string
+          firm_id?: string
+          height?: number
+          method?: string
+          page_no?: number
+          warnings?: NonNullable<Json>
+          width?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_pages_firm_id_workspace_id_document_id_fkey"
+            columns: ["firm_id", "workspace_id", "document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["firm_id", "workspace_id", "id"]
+          },
+        ]
+      }
+      documents: {
+        Row: {
+          attempts: number
+          created_at: string
+          error_code: string | null
+          error_page: number | null
+          failed_stage: Database["public"]["Enums"]["processing_stage"] | null
+          filename: string
+          firm_id: string
+          id: string
+          index_generation: number
+          media_type: string
+          next_attempt_at: string | null
+          page_count: number | null
+          pages_done: number
+          ready_at: string | null
+          sha256: string
+          size_bytes: number
+          stage: Database["public"]["Enums"]["processing_stage"] | null
+          started_at: string | null
+          status: Database["public"]["Enums"]["document_status"]
+          storage_path: string
+          updated_at: string
+          uploaded_by: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          created_at?: string
+          error_code?: string | null
+          error_page?: number | null
+          failed_stage?: Database["public"]["Enums"]["processing_stage"] | null
+          filename: string
+          firm_id: string
+          id?: string
+          index_generation?: number
+          media_type: string
+          next_attempt_at?: string | null
+          page_count?: number | null
+          pages_done?: number
+          ready_at?: string | null
+          sha256: string
+          size_bytes: number
+          stage?: Database["public"]["Enums"]["processing_stage"] | null
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["document_status"]
+          storage_path: string
+          updated_at?: string
+          uploaded_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          error_code?: string | null
+          error_page?: number | null
+          failed_stage?: Database["public"]["Enums"]["processing_stage"] | null
+          filename?: string
+          firm_id?: string
+          id?: string
+          index_generation?: number
+          media_type?: string
+          next_attempt_at?: string | null
+          page_count?: number | null
+          pages_done?: number
+          ready_at?: string | null
+          sha256?: string
+          size_bytes?: number
+          stage?: Database["public"]["Enums"]["processing_stage"] | null
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["document_status"]
+          storage_path?: string
+          updated_at?: string
+          uploaded_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_firm_id_workspace_id_fkey"
+            columns: ["firm_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["firm_id", "id"]
+          },
+          {
+            foreignKeyName: "documents_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_memberships: {
         Row: {
           created_at: string
@@ -260,8 +460,46 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      abandon_upload: {
+        Args: { p_actor: string; p_upload: string }
+        Returns: undefined
+      }
       assign_workspace_member: {
         Args: { p_actor: string; p_user: string; p_workspace: string }
+        Returns: undefined
+      }
+      begin_finalize: {
+        Args: { p_actor: string; p_upload: string; p_workspace: string }
+        Returns: {
+          document_id: string
+          duplicate: boolean
+          path: string
+          rejection: string
+        }[]
+      }
+      claim_cleanup: {
+        Args: { p_limit: number }
+        Returns: {
+          action: string
+          path: string
+        }[]
+      }
+      claim_job: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          attempt: number
+          document_id: string
+          job_id: string
+          lease: string
+          max_pages: number
+          media_type: string
+          pages_saved: number[]
+          path: string
+          sha256_hex: string
+        }[]
+      }
+      complete_cleanup: {
+        Args: { p_action: string; p_path: string }
         Returns: undefined
       }
       create_firm: {
@@ -285,6 +523,54 @@ export type Database = {
         Args: { p_actor: string; p_firm: string; p_name: string }
         Returns: string
       }
+      fail_cleanup: {
+        Args: { p_error: string; p_path: string }
+        Returns: undefined
+      }
+      fail_job: {
+        Args: {
+          p_code: string
+          p_job: string
+          p_kind: string
+          p_lease: string
+          p_page: number
+          p_wait_seconds: number
+        }
+        Returns: undefined
+      }
+      finalize_upload: {
+        Args: {
+          p_actor: string
+          p_media_type: string
+          p_path: string
+          p_sha256_hex: string
+          p_size: number
+          p_upload: string
+          p_workspace: string
+        }
+        Returns: {
+          document_id: string
+          duplicate: boolean
+        }[]
+      }
+      get_document_source: {
+        Args: { p_actor: string; p_document: string }
+        Returns: string
+      }
+      init_upload: {
+        Args: {
+          p_actor: string
+          p_filename: string
+          p_media_type: string
+          p_size: number
+          p_workspace: string
+        }
+        Returns: {
+          expires_at: string
+          path: string
+          upload_id: string
+        }[]
+      }
       list_invites: {
         Args: { p_actor: string; p_firm: string }
         Returns: {
@@ -295,6 +581,17 @@ export type Database = {
           workspace_id: string
         }[]
       }
+      load_pages: {
+        Args: { p_job: string; p_lease: string }
+        Returns: {
+          content: Json
+          page_no: number
+        }[]
+      }
+      publish_document: {
+        Args: { p_chunk_count: number; p_job: string; p_lease: string }
+        Returns: undefined
+      }
       redeem_invite: {
         Args: { p_actor: string; p_token_hash_hex: string }
         Returns: {
@@ -303,8 +600,52 @@ export type Database = {
           workspace_id: string
         }[]
       }
+      reject_upload: {
+        Args: {
+          p_actor: string
+          p_reason: string
+          p_upload: string
+          p_workspace: string
+        }
+        Returns: undefined
+      }
+      renew_lease: {
+        Args: { p_job: string; p_lease: string }
+        Returns: undefined
+      }
+      retry_document: {
+        Args: { p_actor: string; p_document: string }
+        Returns: undefined
+      }
       revoke_invite: {
         Args: { p_actor: string; p_firm: string; p_invite: string }
+        Returns: undefined
+      }
+      save_chunks: {
+        Args: { p_chunks: Json; p_job: string; p_lease: string }
+        Returns: undefined
+      }
+      save_page: {
+        Args: {
+          p_content: Json
+          p_extractor: string
+          p_height: number
+          p_job: string
+          p_lease: string
+          p_method: string
+          p_page: number
+          p_warnings: Json
+          p_width: number
+        }
+        Returns: undefined
+      }
+      set_job_stage: {
+        Args: {
+          p_job: string
+          p_lease: string
+          p_page_count: number
+          p_stage: Database["public"]["Enums"]["processing_stage"]
+        }
         Returns: undefined
       }
       set_member_role: {
@@ -316,13 +657,32 @@ export type Database = {
         }
         Returns: undefined
       }
+      stage_upload: {
+        Args: {
+          p_actor: string
+          p_sha256_hex: string
+          p_size: number
+          p_upload: string
+          p_workspace: string
+        }
+        Returns: {
+          document_id: string
+          path: string
+        }[]
+      }
       unassign_workspace_member: {
         Args: { p_actor: string; p_user: string; p_workspace: string }
         Returns: undefined
       }
+      yield_job: {
+        Args: { p_job: string; p_lease: string }
+        Returns: undefined
+      }
     }
     Enums: {
+      document_status: "queued" | "processing" | "ready" | "failed"
       member_role: "owner" | "admin" | "accountant" | "client"
+      processing_stage: "extraction" | "validation" | "indexing"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -450,7 +810,9 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      document_status: ["queued", "processing", "ready", "failed"],
       member_role: ["owner", "admin", "accountant", "client"],
+      processing_stage: ["extraction", "validation", "indexing"],
     },
   },
 } as const
