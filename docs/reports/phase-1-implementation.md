@@ -82,7 +82,7 @@ log, the scanned PNG and the rotated JPEG are untested, and OCR accuracy is unkn
 | `npm run test:integration`, CI on an empty database | 48 passed, 0 failed |
 | `npm audit --omit=dev --audit-level=high` | Pass |
 
-The live run was made just before the temporary smoke endpoints were removed. Earlier runs had
+The live run was repeated on the final deployment, after the smoke endpoints were removed. Earlier runs had
 failures. All were faults in the tests or CI setup: ambiguous assertions, a lock held past the
 8-second statement limit, a lockfile missing Linux packages, and differing CLI output.
 
