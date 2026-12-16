@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Native or worker-loading packages must be required at runtime, not bundled.
   serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist"],
+  // TEMPORARY smoke test: files PDF.js opens at runtime, which tracing cannot see.
+  outputFileTracingIncludes: {
+    "/api/internal/smoke/render": ["./node_modules/pdfjs-dist/{legacy/build/pdf.worker.mjs,standard_fonts/**,cmaps/**,wasm/**}", "./node_modules/@napi-rs/canvas*/**"],
+  },
   turbopack: {
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
   },
