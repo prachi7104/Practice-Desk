@@ -24,6 +24,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Internal endpoints authenticate with a secret, not a session.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/internal/|api/health).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/health).*)"],
 };

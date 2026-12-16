@@ -180,8 +180,9 @@ describe("[12] invites", () => {
     const ids = await Promise.all(rivals.map(async (rival) => (await rival.db.auth.getUser()).data.user!.id));
     const token = await invite(as.ownerA, { role: "accountant" });
     const p_token_hash_hex = await hashOf(token);
-    // Another transaction holds the invite's row while three people try to use it.
-    const held = sql(`with held as (select id from public.invites where token_hash = decode('${p_token_hash_hex}', 'hex') for update) select pg_sleep(9) from held`);
+    // Another transaction holds the invite row while three people try to use it. Six seconds stays
+    // under the API's 8-second statement limit, so nobody times out waiting.
+    const held = sql(`with held as (select id from public.invites where token_hash = decode('${p_token_hash_hex}', 'hex') for update) select pg_sleep(6) from held`);
     const waiting = (condition: string) => sql(`select count(*)::int as n from pg_stat_activity where pid <> pg_backend_pid() and ${condition}`).then((text) => JSON.parse(text).rows[0].n as number);
     while ((await waiting("wait_event = 'PgSleep' and query like '%public.invites%'")) === 0);
     const attempts = Promise.all(ids.map((p_actor) => admin.rpc("redeem_invite", { p_actor, p_token_hash_hex }).then((result) => result)));

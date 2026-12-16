@@ -3,7 +3,6 @@ import { z } from "zod";
 
 const schema = z.object({
   SUPABASE_SECRET_KEY: z.string().min(20),
-  JOB_RUNNER_SECRET: z.string().min(32),
 });
 
 /** Server secrets, checked on first use so builds do not need them. Reports names, never values. */

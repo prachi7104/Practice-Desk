@@ -46,14 +46,11 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
             echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE_KEY:-$ANON_KEY}"
             echo "SUPABASE_SECRET_KEY=${SECRET_KEY:-$SERVICE_ROLE_KEY}"
-            echo "JOB_RUNNER_SECRET=$(openssl rand -hex 32)"
           } > .env.local
       - run: npm run build
-      - name: Check that server secrets are not in the browser bundle
+      - name: Check that the server secret is not in the browser bundle
         run: |
-          for name in SUPABASE_SECRET_KEY JOB_RUNNER_SECRET; do
-            value=$(grep "^$name=" .env.local | cut -d= -f2-)
-            test -n "$value"
-            if grep -rqF -- "$value" .next/static; then echo "$name is in the browser bundle"; exit 1; fi
-          done
+          value=$(grep '^SUPABASE_SECRET_KEY=' .env.local | cut -d= -f2-)
+          test -n "$value"
+          ! grep -rqF -- "$value" .next/static
       - run: npm run test:integration
