@@ -13,6 +13,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
+    "eval": "vitest run --project eval evaluation/offline.test.ts",
+    "eval:live": "vitest run --project eval evaluation/live.test.ts",
     "db:types": "supabase gen types typescript --remote --schema public > src/lib/supabase/database.types.ts",
     "db:push": "supabase db push --remote",
     "scheduler:configure": "node scripts/configure-scheduler.ts",

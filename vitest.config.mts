@@ -9,6 +9,8 @@ export default defineConfig({
   test: {
     projects: [
       { resolve, test: { name: "unit", include: ["tests/unit/**/*.test.ts"] } },
+      // Needs the fixtures (FIXTURES_DIR), and for the live run a deployment (APP_URL). See evaluation/README.md.
+      { resolve, test: { name: "eval", include: ["evaluation/**/*.test.ts"], globalSetup: "evaluation/setup.ts", testTimeout: 1_800_000 } },
       {
         resolve,
         test: {
