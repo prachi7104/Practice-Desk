@@ -41,7 +41,8 @@ const uncertainty = {
 
 export function ChatAnswer({ workspaceId, result }: { workspaceId: string; result: ChatResult }) {
   const evidence = new Map(result.evidence.map((item) => [item.id, item]));
-  const message = stateMessage[result.status];
+  // The model did answer when its choices fail the checks, so "temporarily unavailable" would be wrong.
+  const message = result.unavailable === "unverified" ? null : stateMessage[result.status];
   return (
     <div className="space-y-3 text-sm">
       <div className="flex flex-wrap gap-2">
