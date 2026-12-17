@@ -15,6 +15,7 @@ flowchart LR
   N -->|verify, copy, 60-second links| S
   C[Database scheduler] -->|every minute when work is due, signed| N
   N -->|pictures of scanned pages, server key| G[Gemini, free tier]
+  N -->|a question and at most 8 numbered passages| G
 ```
 
 One app and one database project. A person's browser holds only a public key, so the database must
@@ -34,7 +35,9 @@ be safe even if that key is used directly. That single fact drives most of this 
 | Extraction and checks | Typed records (invoice, credit note, GST registration, register, notice, agreement), decimal reconciliation, warnings, every value cited | Built |
 | Model budget | Every model call is counted in the database before it is made: per minute, per day, per firm, per document, with a share kept for chat | Built |
 | Inspector and export | Page image with highlighted source, fields, rows, warnings, transcription; JSON download | Built |
-| Search and answers | Find evidence, answer with citations, cache answers | Being built separately; see the [handoff](../docs/handoffs/retrieval-contract.md) |
+| Search | BM25 in Postgres over the published passages, table rows, clauses and facts of the chosen Ready documents | Built (Codex) |
+| Answers and chat | One model call picks sources; the server checks them and writes the answer in the sources' words, with citations | Built (Codex) |
+| Answer cache and history | Reuse a question's evidence and answer while the documents are unchanged; each person's recent questions | Built (Codex) |
 
 ## From file to Ready
 
@@ -49,6 +52,34 @@ be safe even if that key is used directly. That single fact drives most of this 
 5. If a worker stops, the next one continues after the last saved page. If the model is busy or its quota is
    used up, the job waits without using an attempt.
 6. Reading a Ready document again keeps the old reading visible until the new one is published.
+
+## From question to answer
+
+1. The route checks the person's access to the workspace, and to the document if one is chosen, before anything
+   else. The question is at most 500 characters.
+2. **Snapshot.** The database records what the answer will be based on: the workspace's `index_version` and a
+   hash of every visible document's status and published generation. Only Ready documents are searched; the
+   answer says how many are still processing or failed.
+3. **Cache.** The key is the firm, workspace, chosen document, the question with spacing and case normalised,
+   and the ranking version. An entry counts only if its snapshot still matches. A cached answer also needs the
+   same model and answer version.
+4. **Search.** BM25 ranks rows, clauses, paragraph blocks and facts, with extra weight for exact identifiers,
+   named roles (seller, manufacturer), deadlines and document titles. A row or clause brings its heading or
+   table header for context. If the question asks for a manufacturer's GSTIN, facts that name the same printed
+   party in another document are added (a registration certificate, for example). At most 8 items and 9,200
+   characters go on.
+5. **Model.** Gemini sees only those numbered items, never earlier questions, and returns which items answer the
+   question. It writes no answer text the person will see.
+6. **Check and render.** The server accepts a choice only if the whole source sentence, or the checked value, is
+   there and agrees on numbers, dates, units, negation and before/after. The answer is built from the source
+   sentence or value, each with a link to its page, lines and box at that reading of the document. If any choice
+   fails, no answer is shown and nothing is cached; the ranked passages still are.
+7. **Save.** The message, and the answer if it is complete and every document is Ready, are saved in one
+   transaction that first checks the snapshot again under a lock that publishing also takes. If a document was
+   published meanwhile, the person is asked to ask again.
+
+If Gemini is busy, out of quota or slow, the answer says so and shows the ranked passages; the next question tries
+again. A model call is counted against the shared daily budget before it is made.
 
 ## Tenancy and trust boundaries
 
@@ -85,6 +116,10 @@ person's assignment itself, and so does the policy. Tests break the policy on pu
 | Totals are recalculated, never trusted | An accountant needs to see where a document disagrees with itself | Warnings on documents that round or present totals unusually |
 | One free model, no paid fallback | Free plans only; one behaviour to explain | A busy day can delay scans until the quota resets |
 | Count model calls in the database before calling | Parallel workers cannot overspend the free quota | One extra database call per model call |
+| Search with BM25 inside Postgres | No extra service or index to keep in step; access and snapshot checks sit next to the ranking | Word matching only; statistics are computed per question (see Scale) |
+| The model picks sources, the server writes the answer | A model cannot misquote a deadline or swap two GSTINs if it writes no text | Answers read like quotations; a question needing reasoning across sources gets passages, not an answer |
+| Cache bound to a snapshot, not a clock alone | A newly published reading can never be answered from an older one | Any publish in a workspace clears its reuse |
+| Citations name the reading they came from | A link from an old answer cannot highlight a newer page | Old answers show "Citation superseded" after a document is read again |
 
 ## Scale
 
@@ -97,6 +132,13 @@ Planning assumptions: 1,000 firms, 5,000 accountants with 2,000 active a day, 20
   connection limit.
 - **Next step at that size:** verify sessions locally from signed tokens, paid database compute, then
   separate workers for documents.
+- **Search:** BM25 statistics (document frequencies, mean length) are computed for each uncached question over
+  the selected Ready documents of one workspace. That is cheap at this app's caps (100 files and at most 2,000
+  passages each, under 200 ms for a fixture workspace) and always exact, with nothing to rebuild on publish. It
+  grows with the workspace. At a few thousand documents per workspace, keep per-generation term statistics
+  updated on publish, or move to a search index such as `pg_search`, and add embeddings for questions that share
+  no words with the answer. 40,000 questions a day on the free model is far over its quota; repeated questions
+  are served from the cache.
 
 ## Known limits
 
@@ -107,6 +149,8 @@ Planning assumptions: 1,000 firms, 5,000 accountants with 2,000 active a day, 20
   Data API until it expires, up to an hour later. Losing a role or assignment applies to it immediately.
 - Filled-in form fields are not read. Those pages fail and say why.
 - Model readings of handwriting vary between calls. They are flagged for review, never trusted silently.
+- Answer checks are deterministic rules over a limited set of sentence shapes, not proof that a source answers
+  the question. Search matches words, not meaning.
 - Boxes from the model are approximate, and passages do not carry boxes yet, only page and line range.
 - PDF.js runs inside the request's process, so a hostile PDF can stop that one function. The lease returns the
   job to the queue and it fails after three attempts. A separate worker process would contain it better.

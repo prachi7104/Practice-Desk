@@ -12,7 +12,7 @@ Covers what is implemented. Planned tables and flows are listed at the end.
 | `workspaces` | `id`, unique `(firm_id, id)` | Name unique per firm, ignoring case; `index_version` goes up by one whenever a document in it is published |
 | `workspace_memberships` | `(workspace_id, user_id)` | Two composite foreign keys share `firm_id` |
 | `invites` | `id` | SHA-256 of the token, role, optional workspace, expiry, used and revoked times |
-| `documents` | `id`, unique `(workspace_id, sha256)` | Status, stage, failure, page progress, the published `index_generation`, `doc_type`, `review_count`, `refreshing` |
+| `documents` | `id`, unique `(workspace_id, sha256)` | Status, stage, failure, page progress, the published `index_generation`, `doc_type`, `review_count` (warnings of severity `review` only), `refreshing` |
 | `document_pages` | `(document_id, generation, page_no)` | One reading of a page: `content` (version 2: lines, blocks, tables, boxes), `method`, `rotation`, warnings, `bytes`. The worker's checkpoints. |
 | `extractions` | `(document_id, generation)` | The checked document record as JSON (`src/lib/extraction/schema.ts`), with its warnings |
 | `facts` | `(document_id, generation, seq)` | One sentence per field, row or note, citing its page and lines. Searchable. |
@@ -23,6 +23,9 @@ Covers what is implemented. Planned tables and flows are listed at the end.
 | `private.jobs` | `id`, unique `document_id` | State, attempts, lease token and expiry, next attempt, deadline |
 | `private.storage_cleanup` | `path` | Every object that must be removed, and the bytes it still holds |
 | `private.limits`, `private.firm_limits` | `name` | Limits, with optional values for one firm |
+| `private.chat_sessions` | `id`, one per `(workspace_id, user_id)` | Owns a person's history in one workspace |
+| `private.chat_messages` | `id` | Question, optional document, the snapshot it was answered at, and the result JSON |
+| `private.search_cache` | `(firm_id, workspace_id, cache_key)` | Snapshot, ranked evidence, optional `answer_key` and answer, `expires_at` |
 
 ```mermaid
 erDiagram
@@ -53,6 +56,8 @@ membership deletes its assignments.
 | `private` tables | nothing | nothing | nothing |
 | Mutation functions | nothing | nothing | `execute` |
 | Read helpers in `private` | nothing | `execute` (answer only about the caller) | nothing |
+| `chat_retrieve`, `chat_finish`, `chat_history`, `chat_read_cache` | nothing | nothing | `execute`; each checks the actor's access to the workspace and document again |
+| `private.chat_retrieve`, `private.chat_finish` | nothing | nothing | nothing; reached only through the public wrappers, which reject a missing or malformed snapshot |
 
 Default privileges are revoked, so a new table or function starts with no access. Policies call
 `security definer` helpers because a policy on `firm_memberships` that queried the same table would
@@ -106,6 +111,10 @@ see the last free place.
 | Model calls for documents per firm per day | 90 |
 | Model calls per document per day | 4 per page, plus 2 |
 | Chat model calls per person, per firm, per day | 40, 100 |
+| Question length; evidence sent to the model | 500 characters; 8 items and 9,200 characters |
+| Model call for a question | 1 at most, 20-second timeout |
+| Cached search and answers | 15 minutes; 200 per workspace, 600 in total |
+| Chat history | 20 per person per workspace, 1,000 in total, 14 days; trimmed every 15 minutes |
 
 Stored output is counted with an estimate of each row's size taken before it is written. Over 15 copies of
 the 14 readable fixtures, actual size divided by the estimate was 0.48 for pages, 0.86 for passages, 0.30 for
@@ -275,6 +284,49 @@ notes. Every value carries a `source` (page, line range, box, `approx`) or `null
   page, and put a table's headings in front of each group of rows. **Facts** (`facts.ts`) are one sentence per
   field, item, register row or note, each citing its source.
 
+## Search and answers
+
+Code: `src/lib/retrieval` (query terms, evidence assembly), `src/lib/answers` (prompt, provider, grounding,
+source wording), `src/lib/chat` (workflow, database calls, types). SQL: migrations `040000`–`060000`.
+
+- **Query** (`query.ts`): English stems of the question, a short expansion list (supplier → seller, vendor;
+  deadline → within, days; and so on), exact identifiers such as GSTINs and invoice numbers, requested roles, and
+  whether it asks for a deadline or an identifier.
+- **Ranking** (`chat_retrieve`): builds a vector for every published table row, clause, paragraph block and fact
+  of the chosen Ready documents, reusing the stored `chunks.search` vectors. BM25 with k1 = 1.2 and b = 0.75 over
+  that set, plus weight for exact identifiers, file-name words, roles and deadline wording; each further item
+  from the same page is discounted slightly, so one page cannot fill the list. The best 32 are kept, with up to 12 linked facts: a manufacturer fact
+  brings registrant facts with the same printed name from other documents. Each item carries its heading or
+  table header and its page, lines and box.
+- **Evidence** (`assemble.ts`): at most 8 items and 9,200 characters, keeping distinct documents and the
+  context each item needs.
+- **Model** (`prompt.ts`, `provider.ts`): the question and the numbered items, with an instruction that the items
+  are data. The schema allows only `selections`: `kind` (excerpt or fact), `evidenceId`, a `wording` the server
+  uses only to find the sentence, and an optional `roleEvidenceId`. `responseMimeType` is JSON, one call, 20 s.
+- **Grounding** (`grounding.ts`, `source-wording.ts`): an excerpt choice must match a whole declarative sentence
+  of its item. Instructions in the source are never eligible. Matching ignores spacing and typographic
+  punctuation and accepts number words up to twenty and month-name or ISO dates, but numbers, units, calendar or
+  business days, negation and before/after must agree. A fact choice is rendered from the fact's own value and
+  role. A manufacturer's GSTIN from another document needs a manufacturer fact and a registrant fact with the
+  same printed name, both cited. One failed choice withholds the whole answer (`unavailable: "unverified"`).
+  A party value marked for review makes the answer `partial`, which is shown but not cached.
+- **Cache key**: SHA-256 of firm, workspace, document or none, normalised question and `RETRIEVAL_VERSION`
+  (`bm25-2`). The answer key adds the model and `ANSWER_VERSION` (`source-bound-3`). Each entry stores its
+  snapshot: `index_version` and an MD5 of every visible document's id, status and generation. A lookup, a
+  retrieval and a save each compare it with the current one. Evidence is reused even after a model failure;
+  an answer only when validated, complete and every document is Ready.
+- **Invalidation**: publishing bumps `index_version`, a new upload or failure changes the status hash, and
+  `chat_finish` takes a share lock on the workspace row that `publish_document` also locks. A mismatch returns
+  nothing, and the route answers 409 `index_changed`.
+- **History**: `chat_history` returns the person's last 20 messages. A message whose snapshot or answer version
+  is no longer current comes back with its question and `result: null`. The page reloads it after asking, on
+  focus, when documents are refreshed and every 10 s while visible.
+- **Citations** link to the inspector with `&generation=N`. If the document has been read again, the inspector
+  shows "Citation superseded" and the page image (`?v=`) returns 404.
+- **Model failure**: Google's 429 → `rate_limit` (per minute) or `quota` (per day); any other HTTP error →
+  `provider`; our own budget refusing the call → `quota` or `busy`; 20 s → `timeout`; a blocked, cut-off or
+  malformed reply → `invalid_response`. The result keeps the ranked evidence, and the call is finished in the shared ledger.
+
 ## Inspector and export
 
 - `/w/:workspaceId/documents/:documentId` is rendered on the server. The page shown, the highlighted line and box,
@@ -319,10 +371,19 @@ notes. Every value carries a `source` (page, line range, box, `approx`) or `null
 | `/api/documents/:documentId/retry` | POST | Owner, admin, assigned accountant |
 | `/api/documents/:documentId/pages/:page/image` | GET, JPEG | Anyone with access |
 | `/api/documents/:documentId/export` | GET, JSON file | Anyone with access |
+| `/api/workspaces/:workspaceId/chat` | GET history, POST a question | Anyone with access to the workspace (and the document) |
 | `/api/internal/jobs/run` | POST | The scheduler's signature |
 | `/api/invites/redeem` | POST | Signed in |
 | `/api/auth/signout` | POST | Anyone |
 | `/api/health` | GET | Public; reports only whether the database answers |
+
+`POST /api/workspaces/:workspaceId/chat` takes `{ "question": string ≤ 500, "documentId"?: uuid }` and returns
+201 `{ "message": { id, question, documentId, createdAt, result } }`. `result` has `status` (`answered`,
+`partial`, `conflict`, `not_found`, `incomplete` or `unavailable`), `answer` (rendered claims, each with its
+citations), up to 8 `evidence` items, `unavailable` (why no answer: `timeout`, `rate_limit`, `quota`, `busy`,
+`provider`, `invalid_response`, `unverified`), `retrieval` and `generation` (`fresh`, `reused` or `skipped`), the
+`ready`, `processing` and `failed` counts, and `elapsedMs`. 409 `index_changed` means ask again. `GET` returns
+`{ "messages": [...] }`: the last 20, oldest first.
 
 Errors look like `{ "error": { "code", "message", "requestId" } }`. Unexpected ones return a generic
 500 and log the request id, route and error name, never the input.
@@ -339,8 +400,7 @@ Changing a password needs the current one. Signing out removes the session, and 
 because it asks the Auth server each time. The Data API only checks the token's signature and expiry, so a
 copied token can still read, within the person's current access, for up to an hour.
 
-## Planned, not implemented
+## Not planned for this version
 
-Ranked search, grounded answers with citations, answer caching keyed by `index_version`, and the chat page are
-being built separately; the contract they build on is [docs/handoffs/retrieval-contract.md](../docs/handoffs/retrieval-contract.md).
-Not planned for this version: correcting values by hand, spreadsheet import, billing.
+Correcting values by hand, spreadsheet import, billing, semantic (embedding) search, and answers that combine
+reasoning across sources beyond the manufacturer-to-registration link.
