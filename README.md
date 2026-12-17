@@ -6,8 +6,10 @@ documents, and will be able to ask questions answered only from those documents.
 **Live:** https://practice-desk-sable.vercel.app
 
 **Status:** accounts, practices, client workspaces, roles, invite links, uploads and background processing
-work. The text of digital PDFs is read and stored page by page. Reading scans and photos, extracting invoice
-tables, search and questions are **not built yet**.
+work. Digital PDFs are read by layout; scans, photos and handwriting by Gemini. Each document becomes a checked
+record (invoice, credit note, GST registration, register, notice or agreement) whose totals are recalculated and
+whose every value links back to its place on the page. An inspector shows the page, fields, rows, warnings and
+text, and exports JSON. Search and questions are **being built**.
 
 ## Run it
 
@@ -36,6 +38,7 @@ which Git ignores.
 | `npm run typecheck`, `npm run lint`, `npm run build` | Static checks and the production build |
 | `npm test` | Unit tests; needs no network |
 | `npm run test:integration` | Attacks the database and the built app using real signed-in sessions |
+| `npm run eval`, `npm run eval:live` | Scores the supplied fixtures; see [evaluation](evaluation/README.md) |
 
 The integration tests create their own users and delete them afterwards. To aim them at a running
 deployment, set `APP_URL`; that also runs the live scheduler tests. The queue tests need a database no worker
@@ -63,16 +66,17 @@ is using, so they run in CI, where everything is thrown away afterwards.
 | Next.js 16, React 19, TypeScript | The app and its API |
 | Supabase: Postgres, Auth, Storage, Vault, `pg_cron`, `pg_net` | Data, sign-in, files, secrets, schedule |
 | Vercel (Hobby) | Hosting and functions |
-| PDF.js | Text and positions from PDFs |
+| PDF.js, `@napi-rs/canvas` | Text and positions from PDFs; drawing pages and pictures |
 | Tailwind CSS, shadcn/ui, Base UI, Lucide | Interface |
 | Zod, Vitest, ESLint | Request checks, tests, linting |
-| Google Gemini API | Tried on sample scans. Not called by the app yet. |
-| Claude Code, ChatGPT | Planning, writing and reviewing code |
+| Google Gemini API (free tier, `gemini-3.5-flash-lite`) | Reading scans, photos, pictures and handwriting |
+| Claude Code, ChatGPT, Codex | Planning, writing and reviewing code |
 
 ## Known limits
 
-- **Scans and photos are stored but not read.** They are marked Failed with the reason, never Ready. So is a PDF
-  with one such page.
+- **The model's reading of handwriting varies** from call to call. Handwritten values are marked for review, and
+  places it gives are approximate. The free quota (about 300 calls a day here) limits how many scans can be read.
+- Filled-in PDF form fields are not read.
 - At most two documents are processed at once, and one per practice.
 - A copied access token can still read through Supabase's Data API for up to an hour after sign-out.
 
@@ -82,4 +86,4 @@ is using, so they run in CI, where everything is thrown away afterwards.
 - The free plans allow limited sign-ups per IP address and pause an unused database after a week.
 
 More detail: [design](docs/plans/2026-12-16-practice-desk-design.md) · [HLD](HLD/README.md) ·
-[LLD](LLD/README.md) · reports: [1](docs/reports/phase-1-implementation.md), [2](docs/reports/phase-2-implementation.md)
+[LLD](LLD/README.md) · reports: [1](docs/reports/phase-1-implementation.md), [2](docs/reports/phase-2-implementation.md), [3](docs/reports/phase-3-implementation.md)

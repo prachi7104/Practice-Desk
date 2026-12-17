@@ -14,7 +14,7 @@ flowchart LR
   B -->|one-time signed upload| S[Private file storage]
   N -->|verify, copy, 60-second links| S
   C[Database scheduler] -->|every minute when work is due, signed| N
-  N -. scans and answers, planned .-> G[Gemini]
+  N -->|pictures of scanned pages, server key| G[Gemini, free tier]
 ```
 
 One app and one database project. A person's browser holds only a public key, so the database must
@@ -30,9 +30,11 @@ be safe even if that key is used directly. That single fact drives most of this 
 | Private storage bucket | Original documents. PDF, PNG and JPEG up to 10 MB. No user access. | Built |
 | Upload service | Checks what arrived, removes duplicates, keeps a copy nobody can overwrite | Built |
 | Job queue and runner | Short resumable runs, started by an upload and by the database scheduler | Built |
-| Text from digital PDFs | Every page's lines with their positions, split into searchable passages | Built |
-| Scans, photos, invoice tables | Read with Gemini, checked, stored as records | Planned. Image-only files currently fail and say why. |
-| Search and answers | Find evidence, answer with citations | Planned |
+| Page reader | Digital PDF text and tables by position; scans, photos, pictures and handwriting by Gemini; orientation | Built |
+| Extraction and checks | Typed records (invoice, credit note, GST registration, register, notice, agreement), decimal reconciliation, warnings, every value cited | Built |
+| Model budget | Every model call is counted in the database before it is made: per minute, per day, per firm, per document, with a share kept for chat | Built |
+| Inspector and export | Page image with highlighted source, fields, rows, warnings, transcription; JSON download | Built |
+| Search and answers | Find evidence, answer with citations, cache answers | Being built separately; see the [handoff](../docs/handoffs/retrieval-contract.md) |
 
 ## From file to Ready
 
@@ -41,9 +43,12 @@ be safe even if that key is used directly. That single fact drives most of this 
    path no browser ever had an address for. Only that copy is used from then on.
 3. The same bytes in the same client workspace return the existing document. Otherwise one transaction
    creates the document and its job, and the person gets an id straight away.
-4. A worker takes the job, saves each page as it goes, checks that none are missing, builds passages and
-   publishes everything at once. Until then nobody can read any of it.
-5. If a worker stops, the next one continues after the last saved page.
+4. A worker takes the job and reads each page: digital text by its positions, pictures by Gemini. It saves each
+   page as it goes, builds one checked record for the document, its warnings, passages and facts, and publishes
+   them at once. Until then nobody can read any of it.
+5. If a worker stops, the next one continues after the last saved page. If the model is busy or its quota is
+   used up, the job waits without using an attempt.
+6. Reading a Ready document again keeps the old reading visible until the new one is published.
 
 ## Tenancy and trust boundaries
 
@@ -76,7 +81,10 @@ person's assignment itself, and so does the policy. Tests break the policy on pu
 | Queue in Postgres, worker in the same app | Job state and documents change in one transaction; nothing else to run | Work must fit in short resumable runs |
 | At most two jobs at once, one per firm | Keeps a free plan responsive and stops one firm taking every turn | A large batch takes longer |
 | Copy each upload before using it | The signed address stays valid for two hours and cannot be cancelled | One extra write per file |
-| Refuse a page that holds an unread picture | A document must not look complete when part of it was skipped | Scans fail until Gemini reading is added |
+| Read pictures with a model, but check its answer | Scans and handwriting need it; a model can misread or invent | Each value is cited and approximate; unreadable marks are kept as unreadable |
+| Totals are recalculated, never trusted | An accountant needs to see where a document disagrees with itself | Warnings on documents that round or present totals unusually |
+| One free model, no paid fallback | Free plans only; one behaviour to explain | A busy day can delay scans until the quota resets |
+| Count model calls in the database before calling | Parallel workers cannot overspend the free quota | One extra database call per model call |
 
 ## Scale
 
@@ -97,7 +105,9 @@ Planning assumptions: 1,000 firms, 5,000 accountants with 2,000 active a day, 20
   [limits](../LLD/README.md#limits).
 - Signing out ends the session in this app at once. A copied access token still works against the read-only
   Data API until it expires, up to an hour later. Losing a role or assignment applies to it immediately.
-- Scans, photos, pages with large pictures and filled-in form fields are not read yet. Those files fail and say why.
+- Filled-in form fields are not read. Those pages fail and say why.
+- Model readings of handwriting vary between calls. They are flagged for review, never trusted silently.
+- Boxes from the model are approximate, and passages do not carry boxes yet, only page and line range.
 - PDF.js runs inside the request's process, so a hostile PDF can stop that one function. The lease returns the
   job to the queue and it fails after three attempts. A separate worker process would contain it better.
 - Sign-up is open, so someone with many accounts could reserve much of the app's 650 MB for a while.

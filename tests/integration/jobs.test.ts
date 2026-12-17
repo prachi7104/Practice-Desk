@@ -192,7 +192,7 @@ describe.runIf(ownsQueue)("the job queue", () => {
     expect(await runWorker()).toEqual([{ result: "ready" }]);
     const seqs = (await reader.db.from("chunks").select("seq").eq("document_id", id).order("seq")).data!.map(({ seq }) => seq);
     expect(seqs).toEqual(seqs.map((_, at) => at + 1));
-    expect((await reader.db.from("extractions").select("doc_type").eq("document_id", id)).data).toEqual([{ doc_type: "other" }]);
+    expect((await reader.db.from("extractions").select("type").eq("document_id", id)).data).toEqual([{ type: "other" }]);
     expect(await version()).toBe(before + 1);
   });
 
@@ -220,8 +220,8 @@ describe.runIf(ownsQueue)("the job queue", () => {
   it("the database refuses rows that mix practices, clients or documents", async () => {
     const id = await add();
     const { juniper, meridian } = world.workspaces;
-    const pageRow = (firm: string, workspace: string, document: string) => `insert into public.document_pages (firm_id, workspace_id, document_id, page_no, method, extractor, width, height, content)
-      values ('${firm}', '${workspace}', '${document}', 1, 'text', 'x', 1, 1, '{}')`;
+    const pageRow = (firm: string, workspace: string, document: string) => `insert into public.document_pages (firm_id, workspace_id, document_id, generation, page_no, method, extractor, width, height, content)
+      values ('${firm}', '${workspace}', '${document}', 1, 1, 'text', 'x', 1, 1, '{}')`;
     const chunkRow = (workspace: string) => `insert into public.chunks (firm_id, workspace_id, document_id, generation, seq, page_no, line_start, line_end, text) values ('${world.firms.a}', '${workspace}', '${id}', 1, 1, 1, 1, 1, 'x')`;
     const documentRow = (firm: string, workspace: string) => `insert into public.documents (firm_id, workspace_id, filename, media_type, size_bytes, sha256, storage_path) values ('${firm}', '${workspace}', 'a', 'application/pdf', 1, sha256('x'), '${randomUUID()}')`;
     for (const statement of [pageRow(world.firms.a, meridian, id), pageRow(world.firms.b, juniper, id), pageRow(world.firms.a, juniper, randomUUID()), chunkRow(meridian), chunkRow(juniper), documentRow(world.firms.b, juniper),

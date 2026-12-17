@@ -9,12 +9,16 @@ Covers what is implemented. Planned tables and flows are listed at the end.
 | `profiles` | `id` = auth user | Filled by a trigger. The display name is user-supplied and grants nothing. |
 | `firms` | `id` | |
 | `firm_memberships` | `(firm_id, user_id)` | `role`; a partial unique index allows one owner per firm |
-| `workspaces` | `id`, unique `(firm_id, id)` | Name unique per firm, ignoring case; `index_version` is reserved for answer caching |
+| `workspaces` | `id`, unique `(firm_id, id)` | Name unique per firm, ignoring case; `index_version` goes up by one whenever a document in it is published |
 | `workspace_memberships` | `(workspace_id, user_id)` | Two composite foreign keys share `firm_id` |
 | `invites` | `id` | SHA-256 of the token, role, optional workspace, expiry, used and revoked times |
-| `documents` | `id`, unique `(workspace_id, sha256)` | Status, stage, failure, page progress, and the published `generation` |
-| `document_pages` | `(document_id, page_no)` | Lines with boxes as JSON, plus warnings. The worker's checkpoints. |
-| `chunks` | `(document_id, generation, seq)` | Passages with page and line range, and a `tsvector` |
+| `documents` | `id`, unique `(workspace_id, sha256)` | Status, stage, failure, page progress, the published `index_generation`, `doc_type`, `review_count`, `refreshing` |
+| `document_pages` | `(document_id, generation, page_no)` | One reading of a page: `content` (version 2: lines, blocks, tables, boxes), `method`, `rotation`, warnings, `bytes`. The worker's checkpoints. |
+| `extractions` | `(document_id, generation)` | The checked document record as JSON (`src/lib/extraction/schema.ts`), with its warnings |
+| `facts` | `(document_id, generation, seq)` | One sentence per field, row or note, citing its page and lines. Searchable. |
+| `chunks` | `(document_id, generation, seq)` | Passages: `kind`, `section` path, page and line range, `search` tsvector over section and text |
+| `private.output_usage` | `scope` | Bytes of stored output per document, per firm and in total |
+| `private.model_calls` | `id` | Every model call: purpose, model, job or user, firm, outcome, status, tokens, time, when to try again |
 | `private.uploads` | `id` | One reservation: who, where, state, expiry, its single verified copy, result |
 | `private.jobs` | `id`, unique `document_id` | State, attempts, lease token and expiry, next attempt, deadline |
 | `private.storage_cleanup` | `path` | Every object that must be removed, and the bytes it still holds |
@@ -45,7 +49,7 @@ membership deletes its assignments.
 | Five tenancy tables | nothing | `select`, filtered by policy | nothing |
 | `invites` | nothing | nothing | nothing |
 | `documents` | nothing | `select` on every column except the storage path and hash, filtered by policy | nothing |
-| `document_pages`, `chunks` | nothing | `select`, only for Ready documents; passages only of the published generation | nothing |
+| `document_pages`, `extractions`, `facts`, `chunks` | nothing | `select`, only rows of the document's published generation (`private.i_can_read_output`) | nothing |
 | `private` tables | nothing | nothing | nothing |
 | Mutation functions | nothing | nothing | `execute` |
 | Read helpers in `private` | nothing | `execute` (answer only about the caller) | nothing |
@@ -69,10 +73,11 @@ the write.
 | `redeem_invite` | Anyone signed in with the token | See below |
 
 | `init_upload`, `begin_finalize`, `stage_upload`, `finalize_upload`, `reject_upload`, `abandon_upload` | Anyone with access to the client; the reservation's own creator | See [Uploads](#uploads) |
-| `get_document_source` | Anyone with access to the client | Returns the storage path to the server |
-| `retry_document` | Owner, admin, assigned accountant | Failed documents only |
-| `claim_job`, `renew_lease`, `set_job_stage`, `save_page`, `load_pages`, `save_chunks`, `publish_document`, `fail_job`, `yield_job` | The worker | All but the first need the current lease token |
-| `claim_cleanup`, `complete_cleanup`, `fail_cleanup` | The worker | |
+| `get_document_source`, `get_page_source` | Anyone with access to the client | The storage path, and a page's rotation, for the server only |
+| `retry_document` | Owner, admin, assigned accountant | A failed document, or a Ready one to read it again |
+| `reserve_chat_call` | Anyone with access to the client | Counts a chat model call against the shared budget. For the chat feature. |
+| `claim_job(p_page_version)`, `renew_lease`, `set_job_stage`, `save_page`, `load_pages`, `save_extraction`, `save_chunks`, `publish_document`, `fail_job`, `yield_job`, `reserve_model_call`, `finish_model_call` | The worker | All but the first need the current lease token |
+| `claim_cleanup`, `complete_cleanup`, `fail_cleanup`, `trim_finished` | The worker | |
 
 They raise `PD403`, `PD404`, `PD409`, `PD410`, `PD413` or `PD415`, which `src/lib/http/errors.ts` maps to HTTP.
 Demoting a manager also withdraws their open invites for good.
@@ -92,6 +97,19 @@ see the last free place.
 | Storage per firm, for the whole app | 100 MB, 650 MB |
 | Jobs running, in total and per firm | 2, 1 |
 | Attempts, longest wait in the queue | 3, 24 hours |
+| Text per page | 50,000 characters, 2,000 lines, 256 KiB |
+| Passages and facts per document | 2,000 and 1,000 |
+| Stored output per document, per firm, for the whole app | 8 MiB, 32 MiB, 150 MiB |
+| Days a failed document keeps its finished pages | 7 |
+| Model calls per minute, per day | 10, 300, of which 120 are kept for chat |
+| Model calls for documents per firm per day | 90 |
+| Model calls per document per day | 4 per page, plus 2 |
+| Chat model calls per person, per firm, per day | 40, 100 |
+
+Stored output is counted with an estimate of each row's size taken before it is written. Over 15 copies of
+the 14 readable fixtures, actual size divided by the estimate was 0.48 for pages, 0.86 for passages, 0.30 for
+extractions and 0.59 for facts, so the estimates are always larger than what is stored. One set of 14 used about
+813 KiB; the largest single document was estimated at 409 KiB. A refused write frees what it reserved.
 
 ## Invite flow
 
@@ -177,20 +195,29 @@ stateDiagram-v2
   from the firm served longest ago, oldest job first.
 - **Lease.** Every claim gets a new random token for 180 s, renewed as pages are saved and once a minute.
   Every write checks the token, so a worker that lost its lease cannot change anything.
-- **Time.** Counted from the start of the request: no new job after 90 s, no new page after 120 s, and Vercel
-  stops the function at 170 s, before the lease can run out.
+- **Time.** Counted from the start of the request: no new job after 90 s, no new page after 120 s, one page may
+  take 95 s, every step stops at 160 s, and Vercel stops the function at 170 s, before the lease can run out. A
+  model call is not started unless 43 s remain. Running out of time yields the job without using an attempt.
 - **Checkpoints.** Each page is saved once. Retries, automatic or manual, skip saved pages.
-- **Publish** is one transaction: it checks that every page and passage is there, marks the document Ready and
-  adds one to the workspace's `index_version`. Policies hide pages and passages until then.
-- **Manual retry** keeps the same document and job and resets the attempts. Only one of several clicks wins.
+- **Generations.** Every claim writes under the job's `generation`. Readers only see the document's
+  `index_generation`, so a half-written reading is never visible.
+- **Publish** is one transaction: it checks that every page, the extraction, every passage and every fact is
+  there (`incomplete_pages`, `incomplete_extraction`, `incomplete_index`), moves `index_generation`, marks the
+  document Ready and adds one to the workspace's `index_version`. Earlier generations are deleted.
+- **Manual retry** keeps the same document and job and resets the attempts. Only one of several clicks wins
+  (`not_finished` for the rest). A Ready document read again stays Ready, with `refreshing`, until the new
+  reading is published; if that fails, the old reading stays.
 
 | What went wrong | Kind | Code |
 |---|---|---|
 | Damaged, locked, over 60 pages, no text, stored file changed | permanent | `pdf_damaged`, `pdf_encrypted`, `too_many_pages`, `no_text`, `source_changed` |
 | A page that is a scan, or whose pictures cover a quarter of it | permanent for now | `vision_not_available` |
 | Filled-in form fields, notes, or a font with no usable characters | permanent for now | `unread_content` |
-| Timeout, storage or database trouble, a bug | transient | `page_timeout`, `unexpected` and others |
-| A provider asks for time | deferred | Not produced yet |
+| A page with no readable text, or a picture the model could not read | permanent | `no_text`, `image_damaged` |
+| Output over a limit | permanent | `output_too_large`, `firm_output_full`, `app_output_full` |
+| Model key or model name refused, the provider refused a page, three failures in a row | permanent | `model_not_configured`, `model_refused`, `model_gave_up` |
+| Timeout, storage or database trouble, an unusable model answer, a bug | transient | `page_timeout`, `model_bad_response`, `incomplete_output`, `unexpected` and others |
+| Model busy, over a minute or daily limit, or the shared budget is used up | deferred, no attempt used | `model_busy`, `model_quota` |
 
 ### Waking the worker
 
@@ -201,16 +228,62 @@ accepted for five minutes, because `pg_net` stores headers in a table. The endpo
 afterwards. Replaying a call is harmless: claiming decides who works. `npm run scheduler:configure` creates
 the secret inside Vault and passes it to Vercel without showing it; run it again to rotate.
 
-## Reading and passages
+## Reading pages
 
-`src/lib/processing/contract.ts` is the boundary: an `Extractor` opens a file and reads one page, an
-`Indexer` turns pages into passages, and neither knows about leases or retries.
+`src/lib/processing/contract.ts` is the boundary. `reader.open(file, { maxPages, model })` returns an
+`OpenDocument` whose `readPage(page, until)` gives one page's content (`PAGE_VERSION` 2) and warnings. It knows
+nothing about leases or retries.
 
-- `pdf-text` uses PDF.js. It groups text into lines, keeps wide gaps as tabs, and stores boxes as fractions of
-  the upright page. A blank page, a small unread picture or a digital signature leaves a warning. Anything else
-  it can see but not read makes the page fail, and PDF.js is told to stop at errors instead of skipping them.
-  It cannot notice a font that maps its letters to the wrong, but ordinary, characters.
-- `passages` joins whole lines up to a size, never across a page, so a passage always cites one page and a line range.
+| Page | How it is read | `method` |
+|---|---|---|
+| Digital text that PDF.js can use | `layout.ts`: lines, blocks, headings and tables from positions alone | `text` |
+| Digital text plus pictures or drawn marks that hold ink | Text as above; each picture area (touching ones joined, more than three read as one) drawn and read by the model | `mixed` |
+| A scan, a photo, a page of drawn marks only, or text that is hidden under a picture or unreliable | Drawn at up to 2,200 px and read by the model | `vision` |
+| No ink at all | Kept as a blank page with a warning | `text` |
+
+- **Tables.** `layout.ts` finds columns from runs of lines that share word gaps, accepts a table of three or
+  more full rows with numbers in them, keeps wrapped descriptions with their row, and carries a table onto the
+  next page when its columns line up, even without headings.
+- **Orientation.** A camera's EXIF turn is applied first. A projection profile of the ink guesses the turn; the
+  model is asked with that turn, and if it says the page is still turned, one more call is made and kept only if
+  the model then agrees. Otherwise the page gets `orientation_unsure`. Boxes always refer to the page as displayed.
+- **Model answers are claims.** The answer must match a JSON schema. Boxes outside the page are dropped
+  (`box_dropped`), unreadable text is stored as `[illegible]` with `illegible: true`, handwriting carries `hand`,
+  and nothing is completed or corrected. Parts of a picture with ink but no text are reported as `unread_area`.
+  The prompt says the page is material to copy, never instructions.
+- **Model calls** (`gemini.ts`) go through `reserve_model_call` first, which applies every budget under one lock,
+  and `finish_model_call` after. 429 defers the job until Google's delay or Pacific midnight; 5xx and timeouts
+  defer with a backoff that doubles per failure; another 4xx pauses that model for ten minutes and fails the file.
+  One call per picture; repeats of the same picture in a file are asked once.
+
+## Records, checks and passages
+
+`src/lib/extraction/` turns pages into one `Extraction` (schema version 1): document type, parties with
+GSTINs, invoice fields, items and totals, a GST registration, a register's rows, sections and handwritten
+notes. Every value carries a `source` (page, line range, box, `approx`) or `null`.
+
+- **Fields** come from labels and layout, never from known vendors. A value found in two different ways is
+  marked for review rather than chosen.
+- **Money** is decimal: `decimal.ts` keeps units and scale as BigInt and never uses floating point.
+- **Checks** (`checks.ts`): quantity times price, less a discount, against each row's amount, allowing for a
+  rounded price; each page's subtotal against that page's rows; the net against all rows; the total against net
+  plus taxes and charges less discounts; a register row's taxable value plus tax against its gross; a register's
+  stated row count; missing or uncertain fields; handwriting, unreadable marks, and GSTINs of the wrong shape.
+  Each warning names the printed value, the calculated value and the difference, and cites both.
+- **Passages** (`passages.ts`) follow blocks and headings, carry the heading path as `section`, never cross a
+  page, and put a table's headings in front of each group of rows. **Facts** (`facts.ts`) are one sentence per
+  field, item, register row or note, each citing its source.
+
+## Inspector and export
+
+- `/w/:workspaceId/documents/:documentId` is rendered on the server. The page shown, the highlighted line and box,
+  and the page of rows are all in the address (`?page=&line=&at=x,y,w,h&approx=1&rows=`), so a citation is a link.
+  The highlight is an SVG rectangle over the page image, dashed when the place is approximate.
+- `/api/documents/:id/pages/:page/image` draws one page on request, turned upright, at most 1,600 px, as JPEG.
+  Nothing is stored. Cached privately for five minutes.
+- `/api/documents/:id/export` streams `{ document, extraction, pages }` one page at a time, with `documentId` added
+  to every source. 409 until the document is Ready. If a newer reading is published during the download, the
+  download stops rather than mix two readings.
 
 ## Request path
 
@@ -240,9 +313,11 @@ the secret inside Vault and passes it to Vercel without showing it; run it again
 | `/api/workspaces/:workspaceId/uploads/init` | POST | Anyone with access |
 | `/api/workspaces/:workspaceId/uploads/finalize` | POST | Whoever reserved it |
 | `/api/workspaces/:workspaceId/uploads/cancel` | POST | Whoever reserved it |
-| `/api/documents/:documentId` | GET; pages only when Ready | Anyone with access |
+| `/api/documents/:documentId` | GET | Anyone with access |
 | `/api/documents/:documentId/source` | GET, redirects to a 60-second link | Anyone with access |
 | `/api/documents/:documentId/retry` | POST | Owner, admin, assigned accountant |
+| `/api/documents/:documentId/pages/:page/image` | GET, JPEG | Anyone with access |
+| `/api/documents/:documentId/export` | GET, JSON file | Anyone with access |
 | `/api/internal/jobs/run` | POST | The scheduler's signature |
 | `/api/invites/redeem` | POST | Signed in |
 | `/api/auth/signout` | POST | Anyone |
@@ -265,5 +340,6 @@ copied token can still read, within the person's current access, for up to an ho
 
 ## Planned, not implemented
 
-Tables `extracted_records`, `search_cache`, `messages` and `model_usage`; reading scans and photos; invoice
-and clause records; ranked search; answers. See sections 9 to 11 of the approved design.
+Ranked search, grounded answers with citations, answer caching keyed by `index_version`, and the chat page are
+being built separately; the contract they build on is [docs/handoffs/retrieval-contract.md](../docs/handoffs/retrieval-contract.md).
+Not planned for this version: correcting values by hand, spreadsheet import, billing.
