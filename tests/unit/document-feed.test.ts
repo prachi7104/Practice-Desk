@@ -5,7 +5,7 @@ import { describeStatus, type DocumentView } from "@/lib/documents/view";
 
 const doc = (changes: Partial<DocumentView> = {}): DocumentView => ({
   id: "1", filename: "a.pdf", mediaType: "application/pdf", sizeBytes: 1, status: "processing", stage: "extraction", failedStage: null, problem: null,
-  attempts: 1, nextAttemptAt: null, pageCount: 4, pagesDone: 1, createdAt: "", readyAt: null, ...changes,
+  attempts: 1, nextAttemptAt: null, pageCount: 4, pagesDone: 1, createdAt: "", readyAt: null, type: null, reviewCount: 0, refreshing: false, ...changes,
 });
 function setup(load: (signal: AbortSignal) => Promise<DocumentView[]>) {
   const shown: DocumentView[][] = [], errors: FeedProblem[] = [];

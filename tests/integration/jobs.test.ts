@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ProcessingError, type Extractor } from "@/lib/processing/contract";
-import { lineIndexer } from "@/lib/processing/passages";
-import { pdfTextExtractor } from "@/lib/processing/pdf-text";
-import { createStore, type Job } from "@/lib/processing/store";
+import type { Extraction } from "@/lib/extraction/schema";
+import { ProcessingError, type Passage } from "@/lib/processing/contract";
+import { reader as realReader, type Reader } from "@/lib/processing/reader";
+import { createStore, type Job, type Store } from "@/lib/processing/store";
 import { processJob, runWorker } from "@/lib/processing/worker";
 import { createWorld, type World } from "../../scripts/world";
+import { pageOf } from "../pages";
 import { makePdf } from "../pdf";
 import { addDocument, admin, cleanUp, createTestWorld, emailFor, newPassword, ownsQueue, rows, signIn, sql, type Session } from "./support";
 
@@ -23,12 +24,14 @@ describe.runIf(ownsQueue)("the job queue", () => {
   const version = async (w = world) => (await rows<{ v: number }>(`select index_version::int as v from public.workspaces where id = '${w.workspaces.juniper}'`))[0]!.v;
   const dueNow = (id: string) => sql(`update private.jobs set next_attempt_at = now() where document_id = '${id}'`);
   const loseWorker = (id: string) => sql(`update private.jobs set lease_expires_at = now() - interval '1 second' where document_id = '${id}'`);
-  const page = (text: string) => ({ method: "text" as const, extractor: "fake/1", width: 600, height: 800, content: { version: 1 as const, lines: [{ text, box: [0, 0, 1, 1] as [number, number, number, number] }] }, warnings: [] });
+  const page = (text: string) => pageOf(text);
+  const passage = (text: string): Passage => ({ seq: 1, page: 1, line_start: 1, line_end: 1, kind: "text", section: null, text });
+  const extraction: Extraction = { version: 1, type: "other", title: { value: null, review: false, source: null }, parties: [], references: [], invoice: null, registration: null, register: null, sections: [], annotations: [], warnings: [] };
   /** Reads with the real code, but fails on chosen calls. Only tests use this. */
-  const flaky = (shouldFail: (page: number) => Error | null): Extractor => ({
+  const flaky = (shouldFail: (page: number) => Error | null): Reader => ({
     open: async (file, options) => {
-      const document = await pdfTextExtractor.open(file, options);
-      return { ...document, readPage: async (number) => { const error = shouldFail(number); if (error) throw error; return document.readPage(number); } };
+      const document = await realReader.open(file, options);
+      return { ...document, readPage: async (number, until) => { const error = shouldFail(number); if (error) throw error; return document.readPage(number, until); } };
     },
   });
   const rejection = (work: Promise<unknown>) => work.then(() => "accepted", (error: Error) => error.name);
@@ -76,16 +79,17 @@ describe.runIf(ownsQueue)("the job queue", () => {
     await loseWorker(id);
     const attempts = (job: Job) => Promise.all([
       store.renew(job), store.setStage(job, "indexing"), store.savePage(job, 2, page("late")), store.loadPages(job),
-      store.savePassages(job, [{ seq: 1, page: 1, line_start: 1, line_end: 1, text: "late" }]), store.publish(job, 1), store.fail(job, "permanent", "late", {}), store.yield(job),
+      store.saveExtraction(job, extraction, []), store.savePassages(job, [passage("late")]), store.publish(job, 1, 0), store.fail(job, "permanent", "late", {}), store.yield(job),
+      store.ledger(job).reserve("m", 1),
     ].map(rejection));
-    expect(await attempts(first)).toEqual(Array(8).fill("LeaseLostError"));
+    expect(await attempts(first)).toEqual(Array(10).fill("LeaseLostError"));
 
     expect(await store.claim()).toBeNull(); // counted as a failed attempt, so it waits first
     expect(await status(id)).toMatchObject({ status: "queued", state: "retry_wait", error_code: "worker_lost", attempts: 1 });
     await dueNow(id);
     const second = (await store.claim())!;
     expect(second).toMatchObject({ documentId: id, attempt: 2, pagesSaved: [1] });
-    expect(await attempts(first)).toEqual(Array(8).fill("LeaseLostError")); // still shut out while the new lease is live
+    expect(await attempts(first)).toEqual(Array(10).fill("LeaseLostError")); // still shut out while the new lease is live
     expect((await store.loadPages(second)).map((row) => row.content.lines[0]!.text)).toEqual(["from the first worker"]);
   });
 
@@ -103,11 +107,11 @@ describe.runIf(ownsQueue)("the job queue", () => {
     const read: number[] = [];
     const counting = flaky((number) => { read.push(number); return null; });
     const job = (await store.claim())!;
-    let checks = 0;
-    const deadline = { valueOf: () => ((checks += 1) > 1 ? 0 : Number.MAX_SAFE_INTEGER) } as unknown as number; // time is up before page 2
-    expect(await processJob({ store, extractor: counting, indexer: lineIndexer }, job, deadline)).toEqual({ result: "yielded" });
+    // Time runs out just after page 1 is saved.
+    const tight = { ...store, savePage: async (...args: Parameters<typeof store.savePage>) => { await store.savePage(...args); throw new (await import("@/lib/processing/contract")).OutOfTimeError(); } };
+    expect(await processJob({ store: tight, reader: counting, modelFor: () => { throw new Error("no model"); } }, job, Date.now())).toEqual({ result: "yielded" });
     expect(await status(id)).toMatchObject({ status: "queued", state: "queued", attempts: 0, pages_done: 1, error_code: null });
-    expect(await runWorker({ extractor: counting })).toEqual([{ result: "ready" }]);
+    expect(await runWorker({ reader: counting })).toEqual([{ result: "ready" }]);
     expect(read).toEqual([1, 2, 3]);
   });
 
@@ -116,15 +120,15 @@ describe.runIf(ownsQueue)("the job queue", () => {
     const id = await add(world, pdf("One", "Two", "Three"), true);
     let broken = true;
     const extractor = flaky((number) => (broken && number === 2 ? new ProcessingError("transient", "page_timeout", { page: 2 }) : null));
-    expect(await runWorker({ extractor })).toMatchObject([{ result: "failed", kind: "transient" }]);
+    expect(await runWorker({ reader: extractor })).toMatchObject([{ result: "failed", kind: "transient" }]);
     expect(await status(id)).toMatchObject({ status: "queued", state: "retry_wait", attempts: 1, pages_done: 1, error_code: "page_timeout" });
     const [wait] = await rows<{ s: number }>(`select extract(epoch from next_attempt_at - now())::int as s from private.jobs where document_id = '${id}'`);
     expect(wait!.s).toBeGreaterThan(15);
     expect(wait!.s).toBeLessThanOrEqual(30);
     broken = false;
     await dueNow(id);
-    expect(await runWorker({ extractor })).toEqual([{ result: "ready" }]);
-    expect(await rows(`select (select count(*)::int from public.document_pages where document_id = '${id}') as pages, (select count(*)::int from public.chunks where document_id = '${id}') as chunks`)).toEqual([{ pages: 3, chunks: 3 }]);
+    expect(await runWorker({ reader: extractor })).toEqual([{ result: "ready" }]);
+    expect(await rows(`select (select count(*)::int from public.document_pages where document_id = '${id}') as pages, (select count(*)::int from public.chunks where document_id = '${id}') as chunks`)).toMatchObject([{ pages: 3 }]);
     expect(await version()).toBe(before + 1);
   });
 
@@ -133,7 +137,7 @@ describe.runIf(ownsQueue)("the job queue", () => {
     const extractor = flaky((number) => (number === 2 ? new Error("provider fell over") : null));
     const waits: number[] = [];
     for (let attempt = 1; attempt <= 3; attempt += 1) {
-      await runWorker({ extractor });
+      await runWorker({ reader: extractor });
       const [row] = await rows<{ s: number }>(`select extract(epoch from next_attempt_at - now())::int as s from private.jobs where document_id = '${id}'`);
       waits.push(row!.s);
       if (attempt < 3) await dueNow(id);
@@ -144,9 +148,9 @@ describe.runIf(ownsQueue)("the job queue", () => {
     expect(await store.claim()).toBeNull();
 
     const retries = await Promise.all(Array.from({ length: 6 }, () => admin.rpc("retry_document", { p_actor: world.people.accountant.id, p_document: id })));
-    expect(retries.map(({ error }) => error?.message ?? "started").sort()).toEqual([...Array(5).fill("not_failed"), "started"]);
+    expect(retries.map(({ error }) => error?.message ?? "started").sort()).toEqual([...Array(5).fill("not_finished"), "started"]);
     const read: number[] = [];
-    expect(await runWorker({ extractor: flaky((number) => { read.push(number); return null; }) })).toEqual([{ result: "ready" }]);
+    expect(await runWorker({ reader: flaky((number) => { read.push(number); return null; }) })).toEqual([{ result: "ready" }]);
     expect(read).toEqual([2]); // page 1 survived all of it
   });
 
@@ -174,19 +178,21 @@ describe.runIf(ownsQueue)("the job queue", () => {
   it("publishes a whole document or nothing, and the failure is reported as indexing", async () => {
     const before = await version();
     const id = await add(world, pdf("One", "Two"), true);
-    const broken = { build: (pages: Parameters<typeof lineIndexer.build>[0]) => lineIndexer.build(pages).map((passage) => ({ ...passage, seq: passage.seq * 2 })) };
-    expect(await runWorker({ indexer: broken })).toMatchObject([{ result: "failed", code: "incomplete_output" }]);
+    const broken = { ...store, savePassages: (job: Job, passages: Passage[]) => store.savePassages(job, passages.map((one) => ({ ...one, seq: one.seq * 2 }))) } as Store;
+    expect(await runWorker({ store: broken })).toMatchObject([{ result: "failed", code: "incomplete_output" }]);
     expect(await status(id)).toMatchObject({ status: "queued", state: "retry_wait" });
     expect(await version()).toBe(before);
     // Pages and half an index exist by now, and nobody can see them.
     expect((await rows(`select 1 from public.chunks where document_id = '${id}'`)).length).toBeGreaterThan(0);
     for (const table of ["document_pages", "chunks"] as const) expect((await reader.db.from(table).select("page_no").eq("document_id", id)).data).toEqual([]);
 
-    for (let attempt = 2; attempt <= 3; attempt += 1) { await dueNow(id); await runWorker({ indexer: broken }); }
+    for (let attempt = 2; attempt <= 3; attempt += 1) { await dueNow(id); await runWorker({ store: broken }); }
     expect(await status(id)).toMatchObject({ status: "failed", failed_stage: "indexing" });
     await admin.rpc("retry_document", { p_actor: world.people.ownerA.id, p_document: id });
     expect(await runWorker()).toEqual([{ result: "ready" }]);
-    expect((await reader.db.from("chunks").select("seq").eq("document_id", id).order("seq")).data).toEqual([{ seq: 1 }, { seq: 2 }]);
+    const seqs = (await reader.db.from("chunks").select("seq").eq("document_id", id).order("seq")).data!.map(({ seq }) => seq);
+    expect(seqs).toEqual(seqs.map((_, at) => at + 1));
+    expect((await reader.db.from("extractions").select("doc_type").eq("document_id", id)).data).toEqual([{ doc_type: "other" }]);
     expect(await version()).toBe(before + 1);
   });
 
@@ -196,8 +202,9 @@ describe.runIf(ownsQueue)("the job queue", () => {
     await store.setStage(job, "extraction", 3);
     for (const number of [1, 3]) await store.savePage(job, number, page("x"));
     await store.setStage(job, "indexing");
-    await store.savePassages(job, [{ seq: 1, page: 1, line_start: 1, line_end: 1, text: "x" }]);
-    await expect(store.publish(job, 1)).rejects.toMatchObject({ code: "incomplete_output" });
+    await store.saveExtraction(job, extraction, []);
+    await store.savePassages(job, [passage("x")]);
+    await expect(store.publish(job, 1, 0)).rejects.toMatchObject({ code: "incomplete_output" });
     expect((await status(id)).status).toBe("processing");
   });
 

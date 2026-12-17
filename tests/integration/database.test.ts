@@ -117,7 +117,7 @@ describe("[8, 11] direct writes are refused", () => {
     expect(await rows(`select grantee::text, table_name::text as "table", privilege_type::text as can
       from information_schema.role_table_grants
       where table_schema = 'public' and grantee in ('PUBLIC', 'anon', 'authenticated', 'service_role') order by 2`),
-    ).toEqual([...TABLES, "document_pages", "chunks"].sort().map((table) => ({ grantee: "authenticated", table, can: "SELECT" })));
+    ).toEqual([...TABLES, "document_pages", "chunks", "extractions", "facts"].sort().map((table) => ({ grantee: "authenticated", table, can: "SELECT" })));
     // documents is granted column by column, so the storage path and hash never reach a browser.
     expect(await rows(`select distinct grantee::text, privilege_type::text as can from information_schema.role_column_grants
       where table_schema = 'public' and table_name = 'documents' and grantee in ('PUBLIC', 'anon', 'authenticated', 'service_role')`)).toEqual([{ grantee: "authenticated", can: "SELECT" }]);
@@ -161,13 +161,17 @@ it("[9] ordinary users cannot call the privileged functions, even naming a real 
       db.rpc("finalize_upload", { p_actor, p_workspace: world.workspaces.juniper, p_upload: randomUUID(), p_path: "x", p_sha256_hex: hash(), p_size: 1, p_media_type: "application/pdf" }),
       db.rpc("get_document_source", { p_actor, p_document: randomUUID() }),
       db.rpc("retry_document", { p_actor, p_document: randomUUID() }),
-      db.rpc("claim_job"),
+      db.rpc("get_page_source", { p_actor, p_document: randomUUID(), p_page: 1 }),
+      db.rpc("claim_job", { p_page_version: 2 }),
       db.rpc("claim_cleanup", { p_limit: 1 }),
-      db.rpc("publish_document", { p_job: randomUUID(), p_lease: randomUUID(), p_chunk_count: 1 }),
+      db.rpc("save_extraction", { p_job: randomUUID(), p_lease: randomUUID(), p_type: "invoice", p_data: {}, p_facts: [] }),
+      db.rpc("publish_document", { p_job: randomUUID(), p_lease: randomUUID(), p_chunk_count: 1, p_fact_count: 0 }),
+      db.rpc("reserve_model_call", { p_job: randomUUID(), p_lease: randomUUID(), p_purpose: "page", p_model: "m", p_page: 1 }),
+      db.rpc("finish_model_call", { p_call: randomUUID(), p_outcome: "ok", p_status: 200, p_tokens_in: 1, p_tokens_out: 1, p_ms: 1, p_retry_seconds: 0 }),
     ]);
-    expect(attempts.map(({ error }) => error?.code)).toEqual(Array(16).fill("42501"));
+    expect(attempts.map(({ error }) => error?.code)).toEqual(Array(20).fill("42501"));
     // The internal tables are in a schema the Data API does not serve at all.
-    for (const table of ["jobs", "uploads", "storage_cleanup", "limits"]) expect((await db.schema("private" as "public").from(table as "profiles").select("*")).error).toBeTruthy();
+    for (const table of ["jobs", "uploads", "storage_cleanup", "limits", "output_usage", "model_calls"]) expect((await db.schema("private" as "public").from(table as "profiles").select("*")).error).toBeTruthy();
   }
 });
 

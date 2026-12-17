@@ -56,7 +56,14 @@ describe("from upload to Ready", () => {
 
     const done = await settled(as.client, id);
     expect(done.document).toMatchObject({ status: "ready", pageCount: 3, pagesDone: 3, problem: null });
-    expect(done.pages.map((page: { lines: { text: string }[] }) => page.lines[0]!.text)).toEqual([word, "Second page", "Third page"]);
+    const exported = await as.client.http(`/api/documents/${id}/export`);
+    expect(exported.headers.get("content-disposition")).toBe('attachment; filename="steel_invoice.json"');
+    const everything = JSON.parse(exported.text);
+    expect(everything.pages.map((page: { content: { lines: { text: string }[] } }) => page.content.lines[0]!.text)).toEqual([word, "Second page", "Third page"]);
+    expect(everything.extraction).toMatchObject({ version: 1, type: "other" });
+    const image = await as.client.http(`/api/documents/${id}/pages/2/image`);
+    expect([image.status, image.headers.get("content-type"), image.headers.get("cache-control")]).toEqual([200, "image/jpeg", "private, max-age=300"]);
+    expect((await as.client.http(`/api/documents/${id}/pages/4/image`)).status).toBe(404);
     const found = await as.accountant.db.from("chunks").select("document_id, page_no").textSearch("search", word.split(" ")[1]!.split("-")[0]!);
     expect(found.data).toEqual([{ document_id: id, page_no: 1 }]);
     expect(await rows(`select index_version::int as v from public.workspaces where id = '${juniper()}'`)).toEqual([{ v: before[0]!.v + 1 }]);
@@ -74,15 +81,16 @@ describe("from upload to Ready", () => {
     ]);
     expect([bad.status, good.status]).toEqual([202, 202]);
     const [failed, ready] = await Promise.all([settled(as.accountant, bad.data.document.id), settled(as.accountant, good.data.document.id)]);
-    expect(failed).toMatchObject({ document: { status: "failed", failedStage: "extraction", attempts: 1, problem: { code: "pdf_damaged" } }, pages: [] });
+    expect(failed).toMatchObject({ document: { status: "failed", failedStage: "extraction", attempts: 1, problem: { code: "pdf_damaged" } } });
+    expect((await as.accountant.http(`/api/documents/${bad.data.document.id}/export`)).status).toBe(409);
     expect(ready.document.status).toBe("ready");
   });
 
-  it("images are accepted and reported honestly as not readable yet", async () => {
-    for (const [bytes, type] of [[makePng(randomUUID()), "image/png"], [makeJpeg(randomUUID()), "image/jpeg"]] as const) {
+  it("pictures with nothing to read fail with a reason, without calling a model", async () => {
+    for (const [bytes, type, code] of [[makePng(randomUUID()), "image/png", "no_text"], [makeJpeg(randomUUID()), "image/jpeg", "image_damaged"]] as const) {
       const result = await upload(as.accountant, juniper(), bytes, "photo", type);
       expect(result.status).toBe(202);
-      expect((await settled(as.accountant, result.data.document.id)).document).toMatchObject({ status: "failed", mediaType: type, problem: { code: "vision_not_available" } });
+      expect((await settled(as.accountant, result.data.document.id)).document).toMatchObject({ status: "failed", mediaType: type, problem: { code } });
     }
   });
 });
@@ -97,14 +105,15 @@ describe("who may do what", () => {
         init(who, world.workspaces.meridian, 10), finalize(who, world.workspaces.meridian, uploadId),
         who.http(`/api/workspaces/${world.workspaces.meridian}/documents`), who.http(`/api/documents/${id}`),
         who.http(`/api/documents/${id}/source`), who.http(`/api/documents/${id}/retry`, { method: "POST" }),
+        who.http(`/api/documents/${id}/export`), who.http(`/api/documents/${id}/pages/1/image`),
       ]);
-      expect(answers.map(({ status }) => status)).toEqual(Array(6).fill(404));
-      for (const table of ["documents", "document_pages", "chunks"] as const) {
+      expect(answers.map(({ status }) => status)).toEqual(Array(8).fill(404));
+      for (const table of ["documents", "document_pages", "chunks", "extractions", "facts"] as const) {
         const column = table === "documents" ? "id" : "document_id";
         expect((await who.db.from(table).select("firm_id").eq(column as "firm_id", id)).data).toEqual([]);
       }
     }
-    for (const path of [`/api/documents/${id}`, `/api/documents/${id}/source`, `/api/workspaces/${world.workspaces.meridian}/documents`]) expect((await http(path)).status).toBe(401);
+    for (const path of [`/api/documents/${id}`, `/api/documents/${id}/source`, `/api/documents/${id}/export`, `/api/documents/${id}/pages/1/image`, `/api/workspaces/${world.workspaces.meridian}/documents`]) expect((await http(path)).status).toBe(401);
   });
 
   it("a reservation belongs to the person and client it was made for", async () => {
