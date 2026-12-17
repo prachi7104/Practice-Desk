@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AppHeader } from "@/components/app/app-header";
@@ -19,7 +20,10 @@ export default async function WorkspacePage({ params }: PageProps<"/w/[workspace
       <AppHeader email={user.email} firm={firm} role={role} workspaces={workspaces} workspace={workspace} />
       {/* Keyed by workspace, so switching clients discards every piece of client-side state below. */}
       <main key={workspace.id} className="mx-auto max-w-5xl space-y-8 px-6 py-10">
-        <h1 className="text-2xl font-semibold">{workspace.name}</h1>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h1 className="text-2xl font-semibold">{workspace.name}</h1>
+          <Link href={`/w/${workspace.id}/chat`} className="text-sm font-medium underline underline-offset-4">Ask your documents</Link>
+        </div>
         <Suspense fallback={<p role="status" className="text-muted-foreground">Loading documents…</p>}>
           <Documents workspace={workspace} canRetry={STAFF.includes(role)} />
         </Suspense>
