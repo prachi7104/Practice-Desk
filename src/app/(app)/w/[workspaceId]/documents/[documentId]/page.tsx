@@ -1,46 +1,62 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppHeader } from "@/components/app/app-header";
+import { ReadAgain } from "@/components/app/read-again";
+import { Fields, Rows, Warnings } from "@/components/inspector/fields";
+import { Original } from "@/components/inspector/original";
+import { Transcription } from "@/components/inspector/transcription";
 import { Badge } from "@/components/ui/badge";
-import { requireDocument, requireUser } from "@/lib/auth/guards";
+import { requireDocument, requireUser, STAFF } from "@/lib/auth/guards";
 import { guardPage } from "@/lib/auth/page";
-import { getDocument, getPages } from "@/lib/documents/queries";
+import { readView } from "@/lib/documents/place";
+import { getDocument, getExtraction, getGeneration, getPage } from "@/lib/documents/queries";
 import { describeStatus } from "@/lib/documents/view";
 import { notFound as missing } from "@/lib/http/errors";
 import { listWorkspaces } from "@/lib/tenancy/queries";
 
 export const metadata: Metadata = { title: "Document" };
 
-const WARNINGS = { blank_page: "This page is blank.", image_not_read: "A picture on this page was not read.", signature_not_read: "A digital signature on this page was not read." };
-
-export default async function DocumentPage({ params }: PageProps<"/w/[workspaceId]/documents/[documentId]">) {
+export default async function DocumentPage({ params, searchParams }: PageProps<"/w/[workspaceId]/documents/[documentId]">) {
   const ids = await params;
   const { firm, workspace, role, documentId } = await guardPage(async () => {
     const access = await requireDocument(ids.documentId);
     if (access.workspace.id !== ids.workspaceId) throw missing(); // the address must name the right client
     return access;
   });
-  const [user, workspaces, document, pages] = await Promise.all([requireUser(), listWorkspaces(firm.id), getDocument(documentId), getPages(documentId)]);
+  const [user, workspaces, document, generation] = await Promise.all([requireUser(), listWorkspaces(firm.id), getDocument(documentId), getGeneration(documentId)]);
+  const extraction = await getExtraction(documentId, generation);
+  const view = readView(await searchParams, document.pageCount ?? 1, extraction?.register?.rows.length ?? extraction?.invoice?.items.length ?? 0);
+  const page = await getPage(documentId, generation, view.page);
   const { label, detail } = describeStatus(document);
   return (
     <>
       <AppHeader email={user.email} firm={firm} role={role} workspaces={workspaces} workspace={workspace} />
-      <main key={document.id} className="mx-auto max-w-5xl space-y-6 px-6 py-10">
+      <main key={document.id} className="mx-auto max-w-[96rem] space-y-6 px-6 py-8">
         <div className="space-y-2">
           <Link href={`/w/${workspace.id}`} className="text-sm underline underline-offset-4">All documents for {workspace.name}</Link>
-          <h1 className="break-words text-2xl font-semibold">{document.filename}</h1>
-          <p className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <h1 className="text-2xl font-semibold wrap-anywhere">{document.filename}</h1>
+          <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
             <Badge variant="secondary">{label}</Badge>{detail}
             <a href={`/api/documents/${document.id}/source`} target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">Open original</a>
-          </p>
+            {document.status === "ready" && <a href={`/api/documents/${document.id}/export`} download className="text-foreground underline underline-offset-4">Download as JSON</a>}
+            {document.status === "ready" && !document.refreshing && STAFF.includes(role) && <ReadAgain documentId={document.id} />}
+          </div>
         </div>
-        {pages.map(({ page, lines, warnings }) => (
-          <section key={page} id={`page-${page}`} aria-labelledby={`page-${page}-title`} className="rounded-lg border bg-background">
-            <h2 id={`page-${page}-title`} className="border-b px-4 py-2 text-sm font-medium">Page {page} of {pages.length}</h2>
-            {warnings.map((warning, index) => <p key={index} className="border-b bg-muted px-4 py-2 text-sm">{WARNINGS[warning.code]}</p>)}
-            <pre className="overflow-x-auto whitespace-pre-wrap px-4 py-3 font-mono text-xs leading-relaxed">{lines.map((line) => line.text).join("\n")}</pre>
-          </section>
-        ))}
+        {page ? (
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+            <Original documentId={document.id} filename={document.filename} page={page} pageCount={document.pageCount ?? 1} view={view} generation={generation} />
+            <div className="min-w-0 space-y-6">
+              {extraction ? (
+                <>
+                  <Warnings warnings={extraction.warnings} rows={view.rows} />
+                  <Fields extraction={extraction} rows={view.rows} />
+                  <Rows extraction={extraction} rows={view.rows} />
+                </>
+              ) : page.outdated && <p className="rounded-lg border bg-background px-4 py-3 text-sm">This document was read before fields and tables were supported, so only its text is shown.{STAFF.includes(role) && " Choose Read again to add them."}</p>}
+              <Transcription page={page} view={view} />
+            </div>
+          </div>
+        ) : <p className="text-muted-foreground">There is nothing to show until this document is Ready.</p>}
       </main>
     </>
   );

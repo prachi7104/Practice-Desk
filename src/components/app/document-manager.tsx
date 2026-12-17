@@ -91,7 +91,7 @@ export function DocumentManager({ workspaceId, workspaceName, canRetry, initial 
           onChange={(event) => { const files = [...(event.target.files ?? [])]; event.target.value = ""; if (files.length) void add(files); }}
         />
         <p id="files-help" className="text-sm text-muted-foreground">
-          PDF, PNG or JPEG. Up to 10 MB and 60 pages each, {MAX_BATCH} files at a time. Reading scans and photos isn&apos;t available yet.
+          PDF, PNG or JPEG. Up to 10 MB and 60 pages each, {MAX_BATCH} files at a time. Scans and photos take longer to read.
         </p>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {uploads.length > 0 && (
@@ -133,6 +133,7 @@ export function DocumentManager({ workspaceId, workspaceName, canRetry, initial 
                       </TableCell>
                       <TableCell className="whitespace-normal align-top">
                         <Badge variant={BADGE[document.status]}>{label}</Badge>
+                        {document.status === "ready" && document.reviewCount > 0 && <Badge variant="outline" className="ml-2">{document.reviewCount} to check</Badge>}
                         {detail && <p className="mt-1 max-w-md text-muted-foreground">{detail}</p>}
                         {document.status === "processing" && document.pageCount !== null && (
                           <progress value={document.pagesDone} max={document.pageCount} aria-label={`Pages read in ${document.filename}`} className="mt-1 h-2 w-40" />
