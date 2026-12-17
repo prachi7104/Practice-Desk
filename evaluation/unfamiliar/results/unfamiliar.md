@@ -4,9 +4,9 @@ Original synthetic documents (see `evaluation/unfamiliar/README.md`) read by the
 
 | File | Outcome | Type | Fields | Rows | Rows add up | Cells | Text | Handwriting | Warnings | False alarms | Pictures | Turn | Calls | Seconds |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| u1-ceramics-invoice.pdf | yes | yes | 11/11 (100.0%) | 5/5 (100.0%) | yes | 25/25 (100.0%) | 1/1 (100.0%) | – | – | 1 | – | – | 0 | 0.2 |
-| u2-scanned-invoice.jpg | **no** | – | – | – | – | – | – | – | – | 0 | – | – | 1 | 2.4 |
-| u3-purchase-register.pdf | yes | yes | – | 34/34 (100.0%) | – | – | 2/2 (100.0%) | – | – | 0 | – | – | 0 | 0.0 |
+| u1-ceramics-invoice.pdf | yes | yes | 11/11 (100.0%) | 5/5 (100.0%) | yes | 25/25 (100.0%) | 1/1 (100.0%) | – | – | 1 | – | – | 0 | 0.5 |
+| u2-scanned-invoice.jpg | yes | yes | 7/9 (77.8%) | 4/4 (100.0%) | yes | 16/16 (100.0%) | – | 2/2 (100.0%) | 3/3 (100.0%) | 4 | yes | yes | 1 | 0.5 |
+| u3-purchase-register.pdf | yes | yes | – | 34/34 (100.0%) | – | – | 2/2 (100.0%) | – | – | 0 | – | – | 0 | 0.1 |
 | u4-services-agreement.pdf | yes | yes | – | – | – | – | 6/6 (100.0%) | – | – | 0 | – | – | 0 | 0.0 |
 | u5-credit-note.pdf | yes | yes | 7/8 (87.5%) | 0/1 (0.0%) | **no** | – | – | – | – | 3 | – | – | 0 | 0.0 |
 | u6a-distributor-invoice.pdf | yes | yes | 8/9 (88.9%) | 2/2 (100.0%) | yes | – | – | – | – | 3 | – | – | 0 | 0.0 |
@@ -14,24 +14,29 @@ Original synthetic documents (see `evaluation/unfamiliar/README.md`) read by the
 
 ## Totals
 
-* Correct outcome (processed, or correctly refused): 6/7
-* Document type: 5/6
-* Fields: 26/32 (81.3%)
-* Rows found: 41/42 (97.6%)
-* Row amounts add up to the printed net: 2/3
-* Table cells checked: 25/25 (100.0%)
+* Correct outcome (processed, or correctly refused): 7/7
+* Document type: 6/7
+* Fields: 33/41 (80.5%)
+* Rows found: 45/46 (97.8%)
+* Row amounts add up to the printed net: 3/4
+* Table cells checked: 41/41 (100.0%)
 * Register rows matching the printed register in every cell: 34/34 (100.0%)
 * Transcription snippets present: 9/9 (100.0%)
-* Handwritten notes read as written (an unreadable mark counts when reported as unreadable): –
-* Expected warnings shown: –
-* Review warnings with a code not expected for that file (possible false alarms): 7
+* Handwritten notes read as written (an unreadable mark counts when reported as unreadable): 2/2 (100.0%)
+* Expected warnings shown: 3/3 (100.0%)
+* Review warnings with a code not expected for that file (possible false alarms): 11
 * Model calls: 1
-* Total processing time: 2.7 s
+* Total processing time: 1.3 s
 
 ## Differences
 
 * u1-ceramics-invoice.pdf: extra warning party_unsure: The seller was taken to be “Larkspur Ceramics Private Limited”, but no label says so.
-* u2-scanned-invoice.jpg: outcome model_busy
+* u2-scanned-invoice.jpg: invoice.number: null
+* u2-scanned-invoice.jpg: invoice.date: null
+* u2-scanned-invoice.jpg: extra warning party_unsure: The seller was taken to be “Pebblecrest Office Supplies”, but no label says so.
+* u2-scanned-invoice.jpg: extra warning missing_field: No invoice number was found.
+* u2-scanned-invoice.jpg: extra warning missing_field: No date was found.
+* u2-scanned-invoice.jpg: extra warning missing_field: No currency was found.
 * u5-credit-note.pdf: total.net: null
 * u5-credit-note.pdf: 2 rows where 1 are printed
 * u5-credit-note.pdf: rows add up to -6168.00
@@ -68,6 +73,7 @@ Each structured fact's value, and every word of each search passage, must be pri
 | File | Pages | Read as | Facts on their cited page | Passages on their cited page |
 |---|---|---|---|---|
 | u1-ceramics-invoice.pdf | 1 | text | 10/10 | 4/4 |
+| u2-scanned-invoice.jpg | 1 | vision | 6/6 | 5/5 |
 | u3-purchase-register.pdf | 3 | text | 16/16 | 9/9 |
 | u4-services-agreement.pdf | 3 | text | 0/0 | 8/8 |
 | u5-credit-note.pdf | 1 | text | 9/9 | 4/4 |

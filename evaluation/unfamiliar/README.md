@@ -45,6 +45,12 @@ blind for those labels.
 | Text snippets on their page | 9/9 | 9/9 |
 | Facts and passages on the page they cite | all | all |
 
+**The scan**, first scored after the changes below (none of which concern it), so this is its first contact: type,
+rows 4/4, cells 16/16, both handwritten marks (the note as written, the scribble as unreadable), and all three
+expected warnings, including the 200.00 total mismatch. The reported total is kept as printed, not replaced by the
+recalculated one. Fields 7/9: the invoice number and date, printed far to the right of their labels, were not paired
+with them, so both are reported missing for review. The buyer's absent GSTIN is correctly left blank.
+
 Changes made because of these documents, each for a general class of documents and none naming these files:
 
 - "Value of supply" (the GST Act's term for the taxable value) is read as the net total; "Credit amount" and

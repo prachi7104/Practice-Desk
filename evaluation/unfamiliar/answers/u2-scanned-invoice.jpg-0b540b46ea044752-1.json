@@ -1,0 +1,350 @@
+{
+ "turn": "0",
+ "regions": [
+  {
+   "kind": "title",
+   "handwritten": false,
+   "box": [
+    80,
+    153,
+    107,
+    480
+   ],
+   "lines": [
+    {
+     "text": "Pebblecrest Office Supplies",
+     "box": [
+      80,
+      153,
+      107,
+      480
+     ]
+    }
+   ],
+   "columns": [],
+   "rows": []
+  },
+  {
+   "kind": "text",
+   "handwritten": false,
+   "box": [
+    109,
+    146,
+    135,
+    377
+   ],
+   "lines": [
+    {
+     "text": "22 Dockyard Lane, Pune 411001",
+     "box": [
+      109,
+      146,
+      121,
+      377
+     ]
+    },
+    {
+     "text": "GSTIN 27AAHCP3390K1Z2",
+     "box": [
+      123,
+      146,
+      135,
+      345
+     ]
+    }
+   ],
+   "columns": [],
+   "rows": []
+  },
+  {
+   "kind": "heading",
+   "handwritten": false,
+   "box": [
+    97,
+    771,
+    116,
+    867
+   ],
+   "lines": [
+    {
+     "text": "INVOICE",
+     "box": [
+      97,
+      771,
+      116,
+      867
+     ]
+    }
+   ],
+   "columns": [],
+   "rows": []
+  },
+  {
+   "kind": "text",
+   "handwritten": false,
+   "box": [
+    165,
+    146,
+    217,
+    340
+   ],
+   "lines": [
+    {
+     "text": "Sold to",
+     "box": [
+      165,
+      146,
+      176,
+      195
+     ]
+    },
+    {
+     "text": "Marlow & Dunn Architects",
+     "box": [
+      183,
+      146,
+      196,
+      316
+     ]
+    },
+    {
+     "text": "4th Floor, Indigo Court, Pune",
+     "box": [
+      201,
+      146,
+      217,
+      340
+     ]
+    }
+   ],
+   "columns": [],
+   "rows": []
+  },
+  {
+   "kind": "text",
+   "handwritten": false,
+   "box": [
+    168,
+    626,
+    199,
+    882
+   ],
+   "lines": [
+    {
+     "text": "Invoice #",
+     "box": [
+      168,
+      626,
+      181,
+      691
+     ]
+    },
+    {
+     "text": "Date",
+     "box": [
+      185,
+      626,
+      199,
+      658
+     ]
+    }
+   ],
+   "columns": [],
+   "rows": []
+  },
+  {
+   "kind": "text",
+   "handwritten": false,
+   "box": [
+    173,
+    811,
+    199,
+    882
+   ],
+   "lines": [
+    {
+     "text": "PCS-7714",
+     "box": [
+      173,
+      811,
+      186,
+      882
+     ]
+    },
+    {
+     "text": "21/10/2026",
+     "box": [
+      189,
+      803,
+      199,
+      882
+     ]
+    }
+   ],
+   "columns": [],
+   "rows": []
+  },
+  {
+   "kind": "table",
+   "handwritten": false,
+   "box": [
+    286,
+    138,
+    405,
+    875
+   ],
+   "lines": [],
+   "columns": [
+    "Item",
+    "Qty",
+    "Price",
+    "Amount"
+   ],
+   "rows": [
+    {
+     "cells": [
+      "A4 copier paper 75 gsm (ream)",
+      "30",
+      "265.00",
+      "7,950.00"
+     ],
+     "box": [
+      312,
+      138,
+      324,
+      875
+     ]
+    },
+    {
+     "cells": [
+      "Archival box files",
+      "24",
+      "180.00",
+      "4,320.00"
+     ],
+     "box": [
+      331,
+      138,
+      347,
+      875
+     ]
+    },
+    {
+     "cells": [
+      "Drafting film roll 914 mm",
+      "3",
+      "1,450.00",
+      "4,350.00"
+     ],
+     "box": [
+      356,
+      138,
+      372,
+      875
+     ]
+    },
+    {
+     "cells": [
+      "Technical pen set",
+      "2",
+      "915.00",
+      "1,830.00"
+     ],
+     "box": [
+      378,
+      138,
+      392,
+      875
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "text",
+   "handwritten": false,
+   "box": [
+    421,
+    613,
+    482,
+    867
+   ],
+   "lines": [
+    {
+     "text": "Subtotal: 18,450.00",
+     "box": [
+      421,
+      613,
+      434,
+      867
+     ]
+    },
+    {
+     "text": "GST 18%: 3,321.00",
+     "box": [
+      442,
+      613,
+      455,
+      867
+     ]
+    },
+    {
+     "text": "Total: 21,971.00",
+     "box": [
+      462,
+      613,
+      482,
+      867
+     ]
+    }
+   ],
+   "columns": [],
+   "rows": []
+  },
+  {
+   "kind": "note",
+   "handwritten": true,
+   "box": [
+    606,
+    170,
+    632,
+    293
+   ],
+   "lines": [
+    {
+     "text": null,
+     "box": [
+      606,
+      170,
+      632,
+      293
+     ]
+    }
+   ],
+   "columns": [],
+   "rows": []
+  },
+  {
+   "kind": "note",
+   "handwritten": true,
+   "box": [
+    688,
+    118,
+    723,
+    348
+   ],
+   "lines": [
+    {
+     "text": "Check rate with Ravi",
+     "box": [
+      688,
+      118,
+      723,
+      348
+     ]
+    }
+   ],
+   "columns": [],
+   "rows": []
+  }
+ ]
+}
