@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
 import { DocumentHealth, MetricCard } from "@/components/app/document-metrics";
+import { Greeting } from "@/components/app/greeting";
 import { NewClientButton } from "@/components/app/new-client-button";
 import { LayeredSquares } from "@/components/brand/artwork";
 import { MANAGERS, requireFirm, requireUser } from "@/lib/auth/guards";
@@ -18,8 +19,6 @@ export default async function FirmPage({ params }: PageProps<"/firms/[firmId]">)
   const [user, workspaces] = await Promise.all([requireUser(), listWorkspaces(firm.id)]);
   const { firstName, summary, clients } = await getPracticeOverview(firm.id, userId, workspaces);
   const manages = MANAGERS.includes(role);
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   return (
     <AppShell email={user.email} firm={firm} role={role} workspaces={workspaces} active="overview">
@@ -29,7 +28,7 @@ export default async function FirmPage({ params }: PageProps<"/firms/[firmId]">)
           <div className="min-w-0 space-y-2">
             <p className="pd-eyebrow">Practice overview</p>
             <h1 className="font-display text-[clamp(1.8rem,3.1vw,3rem)] leading-tight font-bold wrap-anywhere">
-              {greeting}{firstName ? `, ${firstName}.` : "."}
+              <Greeting />{firstName ? `, ${firstName}.` : "."}
             </h1>
             <p className="text-sm text-[var(--pd-muted)] sm:text-base">Here&apos;s what&apos;s happening across your clients.</p>
           </div>
@@ -75,7 +74,7 @@ export default async function FirmPage({ params }: PageProps<"/firms/[firmId]">)
           )}
         </section>
         {manages && (
-          <section id="practice-settings" aria-labelledby="settings-heading" className="hidden scroll-mt-20 border-t pt-5 target:block">
+          <section id="practice-settings" aria-labelledby="settings-heading" className="scroll-mt-20 border-t pt-5">
             <h2 id="settings-heading" className="font-display text-lg font-bold">Practice settings</h2>
             <dl className="mt-2 flex flex-wrap items-baseline gap-x-3 text-sm">
               <dt className="text-[var(--pd-muted)]">Practice name</dt>

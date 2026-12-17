@@ -62,7 +62,8 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
             {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            {document.reviewCount > 0 ? <Badge className="border-transparent bg-[var(--pd-warning)] px-3 py-1.5 text-[var(--pd-warning-text)]">Needs review</Badge> : <Badge variant="secondary">{label}</Badge>}
+            <Badge variant="secondary">{label}</Badge>
+            {document.reviewCount > 0 && <Badge className="border-transparent bg-[var(--pd-warning)] px-3 py-1.5 text-[var(--pd-warning-text)]">Needs review</Badge>}
             <a href={"/api/documents/" + document.id + "/source"} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline" })}><ExternalLink aria-hidden /> Open original</a>
             {document.status === "ready" && <a href={"/api/documents/" + document.id + "/export"} download className={buttonVariants()}><Download aria-hidden /> Export JSON</a>}
             {document.status === "ready" && !document.refreshing && STAFF.includes(role) && <ReadAgain documentId={document.id} />}

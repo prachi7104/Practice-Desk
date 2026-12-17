@@ -27,7 +27,7 @@ function segments({ total, ready, processing, failed }: DocumentSummary) {
   const states = [
     { count: ready, tone: "var(--pd-accent)" },
     { count: processing, tone: "var(--pd-secondary-blue)" },
-    { count: failed, tone: "var(--pd-warning)" },
+    { count: failed, tone: "var(--pd-error-surface)" },
   ].filter(({ count }) => count > 0);
   const gap = states.length === 1 ? 0 : Math.min(7, Math.min(...states.map(({ count }) => count / total * 100)) / 3);
   let offset = 0;
@@ -53,6 +53,17 @@ export function DocumentHealth({ summary }: { summary: DocumentSummary }) {
         <text x="108" y="86" textAnchor="middle" fill="var(--pd-white)" className="font-display text-[2.2rem] font-bold tabular-nums">{summary.readyPercent}%</text>
         <text x="108" y="111" textAnchor="middle" fill="var(--pd-nav-muted)" className="text-[0.825rem]">Ready</text>
       </svg>
+      {summary.total > 0 && (
+        <ul aria-hidden="true" className="mb-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-[var(--pd-nav-text)]">
+          {([["Ready", summary.ready, "var(--pd-accent)"], ["Processing", summary.processing, "var(--pd-secondary-blue)"], ["Failed", summary.failed, "var(--pd-error-surface)"]] as const)
+            .filter(([, count]) => count > 0).map(([label, count, tone]) => (
+              <li key={label} className="flex items-center gap-1.5">
+                <svg viewBox="0 0 10 10" className="size-2.5" aria-hidden="true"><circle cx="5" cy="5" r="5" fill={tone} /></svg>
+                <span className="tabular-nums">{count}</span> {label}
+              </li>
+            ))}
+        </ul>
+      )}
       <p className="text-sm text-[var(--pd-nav-text)]">{summary.total ? `${summary.total} accessible ${summary.total === 1 ? "document" : "documents"}` : "No documents yet"}</p>
     </section>
   );
