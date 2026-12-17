@@ -23,22 +23,25 @@ export function queryTerms(question: string) {
   const words = normalized.match(/[\p{L}\p{N}]+(?:[./_-][\p{L}\p{N}]+)*/gu) ?? [];
   const direct = [...new Set(words.filter((word) => !stop.has(word) && word.length <= 96))].slice(0, 35);
   const phrase = ` ${words.join(" ").replace(/[-_/]/g, " ")} `;
-  const expanded = vocabulary.filter((group) => group.some((term) => phrase.includes(` ${term} `))).flat();
+  // "suppliers" should expand like "supplier", so also try each word without a plural "s".
+  const singular = ` ${words.map((word) => word.replace(/(?<=\p{L}{3})s$/u, "")).join(" ").replace(/[-_/]/g, " ")} `;
+  const expanded = vocabulary.filter((group) => group.some((term) => phrase.includes(` ${term} `) || singular.includes(` ${term} `))).flat();
   const exact = direct.filter((word) => /\d/.test(word) && (/[^\d]/.test(word) || word.length > 5)).slice(0, 12);
   return { direct, expanded: [...new Set(expanded)].slice(0, 40), exact };
 }
 
 /** Requested roles reserve a few evidence slots inside the same BM25 results. */
 export function requestedParties(question: string) {
-  const seller = /\b(supplier|seller|vendor|suppl(?:y|ied)|distributor|sold)\b/i.test(question);
-  const manufacturer = /\b(manufactur\w*|producer|made)\b/i.test(question);
+  const seller = /\b(suppliers?|sellers?|vendors?|suppl(?:y|ied|ies)|distributors?|sold)\b/i.test(question);
+  const manufacturer = /\b(manufactur\w*|producers?|made)\b/i.test(question);
   const roles = [
     ...(seller ? ["seller"] : []),
     ...(manufacturer ? ["manufacturer"] : []),
-    ...(/\b(buyer|purchaser|bill to|billed to)\b/i.test(question) ? ["buyer"] : []),
-    ...(/\b(registrant|registration holder)\b/i.test(question) ? ["registrant"] : []),
+    ...(/\b(buyers?|purchasers?|bill to|billed to)\b/i.test(question) ? ["buyer"] : []),
+    ...(/\b(registrants?|registration holders?)\b/i.test(question) ? ["registrant"] : []),
   ];
-  return { roles, multipleSellers: seller && !manufacturer && /\band\b|,/i.test(question) };
+  const several = /\band\b|,/i.test(question) || /\b(suppliers|sellers|vendors|distributors)\b/i.test(question);
+  return { roles, multipleSellers: seller && !manufacturer && several };
 }
 
 export const wantsDeadline = (question: string) => /\b(deadline|cut[- ]?off|time limit|how long|how soon|last chance|within (?:how many|\d+))\b/i.test(question);

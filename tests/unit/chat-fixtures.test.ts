@@ -136,6 +136,12 @@ it.runIf(!!url && !!fixtureRoot && !!savedOcr)("retrieves real UBI fixture evide
     for (const [filename, name] of expectedSuppliers) {
       expect(juniper.some((item) => item.filename === filename && (item.fact?.value === name || item.text.includes(name!)))).toBe(true);
     }
+    // A plural role, and the client's own name on every invoice, must not crowd the sellers out.
+    const plural = retrieve("juniper", "Which suppliers issued invoices to Juniper Transit?");
+    report("Juniper plural suppliers", plural);
+    for (const [filename, name] of expectedSuppliers) {
+      expect(plural.some((item) => item.filename === filename && item.fact?.role === "seller" && item.fact.value === name)).toBe(true);
+    }
     const timber = retrieve("juniper", "What GSTIN is listed for the timber supplier?");
     report("Juniper timber GSTIN", timber);
     expect(timber.some(({ fact }) => fact?.role === "seller" && fact.value === "05DEMOX0205T1ZX")).toBe(true);

@@ -3,7 +3,7 @@ import { eligibleExcerpts, validateAnswer } from "@/lib/answers/grounding";
 import { answerInput, instructions } from "@/lib/answers/prompt";
 import type { Candidate, Evidence } from "@/lib/retrieval/evidence";
 import { assembleEvidence } from "@/lib/retrieval/assemble";
-import { queryTerms } from "@/lib/retrieval/query";
+import { queryTerms, requestedParties } from "@/lib/retrieval/query";
 
 const invoice = "1f1bfb5b-2267-442c-b6bb-a9387805359a";
 const registration = "2550e122-87e6-4ee6-9db2-c07697ac7d08";
@@ -103,6 +103,16 @@ it("keeps identifiers and expands ordinary paraphrases", () => {
     .toMatchObject({ exact: ["13.2", "rm-071", "05orchd1010q1zx"] });
   expect(queryTerms("How long do we have if a cold chain delivery was late?").expanded)
     .toEqual(expect.arrayContaining(["temperature controlled", "delayed", "deadline"]));
+});
+
+it("treats plural roles like singular ones", () => {
+  expect(requestedParties("Which suppliers issued invoices to Juniper Transit?")).toEqual({ roles: ["seller"], multipleSellers: true });
+  expect(requestedParties("Who is the supplier?").multipleSellers).toBe(false);
+  expect(requestedParties("List the vendors and distributors").roles).toEqual(["seller"]);
+  expect(requestedParties("Who are the buyers and registrants?").roles).toEqual(["buyer", "registrant"]);
+  expect(queryTerms("Which suppliers issued invoices?").expanded).toEqual(expect.arrayContaining(["seller", "vendor"]));
+  expect(queryTerms("How many days for claims?").expanded).toEqual(expect.arrayContaining(["deadline", "remedy request"]));
+  expect(queryTerms("Is this class of goods taxed?").expanded).toEqual([]);
 });
 
 it("prioritizes links, keeps distinct facts and deduplicates overlapping passages", () => {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const RETRIEVAL_VERSION = "bm25-2";
+export const RETRIEVAL_VERSION = "bm25-3";
 export const MAX_EVIDENCE = 8;
 export const MAX_QUESTION = 500;
 
