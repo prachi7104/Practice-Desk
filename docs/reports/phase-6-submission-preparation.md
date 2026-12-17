@@ -1,6 +1,7 @@
 # Submission preparation
 
-Prepares the released app for evaluation. No application code changed, so production was not redeployed.
+Prepares the released app for evaluation. No application code changed, so production was not redeployed; one
+integration test was fixed.
 
 ## Release state
 
@@ -34,7 +35,7 @@ model declines, and conflicting sources (all alternatives are cited, but no expl
 
 ## Gaps
 
-No submission-blocking gap, so no code was changed.
+No submission-blocking gap in the application, so no application code was changed. One flaky integration test was fixed (below).
 
 | Kind | Gap |
 |---|---|
@@ -53,6 +54,7 @@ though it still reuses retrieval. The demo guide sends the damaged file to the e
 | Focused concurrency test, below | 8 of 10 assertions over two runs; both failures are designed safeguards, explained below |
 | Link check over README, HLD, LLD and the submission documents | All relative links and anchors resolve |
 | Hosted demo state, read-only SQL | As expected (Demo readiness) |
+| CI on the first documentation commit (`3cf29ec`, run 50040214712) | `checks` passed; `security` failed one integration test, "returns an id at once, then reads every page and publishes". Cause, reproduced on the local database: the test searches for the first segment of a random UUID, and a segment such as `50e43ded` is parsed as a number by `to_tsquery` but not inside the hyphenated text (4,041 misses in 100,000 samples). A test flake, not a product fault. Fixed in the test with a letter prefix (0 misses in 100,000) |
 
 ### Focused concurrency test
 

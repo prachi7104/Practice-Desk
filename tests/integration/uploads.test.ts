@@ -15,7 +15,8 @@ beforeAll(async () => {
 });
 afterAll(cleanUp);
 
-const unique = () => `Steel ${randomUUID()}`;
+// The "x" keeps a segment such as "50e43ded" from being parsed as a number in a text search query.
+const unique = () => `Steel x${randomUUID()}`;
 const put = async (url: string, bytes: Buffer, type = "application/pdf", headers = {}) =>
   (await fetch(url, { method: "PUT", headers: { "Content-Type": type, ...headers }, body: new Uint8Array(bytes) })).ok;
 const init = (who: Session, workspace: string, size: number, filename = "file.pdf", mediaType = "application/pdf") =>
