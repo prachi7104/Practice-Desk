@@ -89,7 +89,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
                 ) : !extraction ? (
                   <p className="rounded-lg bg-[var(--pd-soft)] p-4 text-sm">{page.outdated ? "This reading has transcription only." : "There is no structured extraction for this reading."} {STAFF.includes(role) && "Choose Read again to update it."}</p>
                 ) : tab === "warnings" ? (
-                  <Warnings warnings={extraction.warnings} rows={view.rows} navigation={navigation} />
+                  <Warnings warnings={extraction.warnings} rows={view.rows} navigation={navigation} currency={extraction.invoice?.currency.value} />
                 ) : tab === "items" ? (
                   <Rows extraction={extraction} rows={view.rows} navigation={navigation} />
                 ) : (

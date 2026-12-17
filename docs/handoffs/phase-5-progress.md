@@ -1,5 +1,13 @@
 # Phase 5 progress
 
-- Base `79286e84afe4dc98d1d1e7ba4050c5f2105a36c8` on the isolated `codex/phase-5-frontend` worktree.
-- Oxford Blue package extracted and all seven references rendered and inspected. Shared theme, local fonts, artwork, navigation and route contracts in place.
-- In progress across the public/auth/team, overview/documents and inspector/chat groups. The disposable local test stack uses dedicated ports. Verification, screenshots and integration handoff are pending.
+- Branch: `main` (local, not pushed). Codex's uncommitted work was checkpointed as `ec205d5` on
+  `codex/phase-5-frontend` and fast-forwarded onto `main`. Codex's worktree is untouched.
+- Screens: all seven implemented from Codex's shared shell, tokens, fonts and artwork. Claude fixed the
+  invisible Sign out button and context-bar client switcher (navy rules lost to button/select utilities)
+  and formats warning amounts with the document's currency for display.
+- Tests: typecheck, lint, unit (176 passed, 1 skipped) green on the checkpoint. Local browser suite on the
+  disposable stack (production build, port 3167, saved OCR, deterministic chat, egress blocked): 11/12 then
+  the superseded-citation timing fixed in the test; upload, duplicate, failure/retry gating, accountant scope,
+  invite link and role confirmation pass.
+- Blockers: none.
+- Next: final combined local run, review subagent, reports, push, CI, deploy, production smoke.

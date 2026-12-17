@@ -81,8 +81,6 @@
   .pd-sidebar-footer { display: grid; margin-top: auto; gap: .65rem; padding: 1rem .45rem 0; }
   .pd-profile { display: flex; min-width: 0; align-items: center; gap: .65rem; font-size: .85rem; }
   .pd-avatar { display: grid; place-items: center; width: 2.45rem; height: 2.45rem; border-radius: 50%; background: var(--pd-soft-blue); color: var(--pd-navy); flex: none; }
-  .pd-sidebar-footer button, .pd-navigation-popover > button { justify-self: start; color: var(--pd-white); background: var(--pd-raised-navy); border-color: var(--pd-raised-navy); }
-  .pd-sidebar-footer button:hover, .pd-navigation-popover > button:hover { background: var(--pd-accent); color: var(--pd-navy); }
   .pd-sidebar-footer [role="alert"], .pd-navigation-popover [role="alert"] { color: var(--pd-error-surface); }
   .pd-practice-switch {
     display: flex;
@@ -106,7 +104,6 @@
   .pd-mobile-header { display: none; }
   .pd-header-context { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: .35rem .6rem; color: var(--pd-nav-text); overflow-wrap: anywhere; }
   .pd-header-divider { color: var(--pd-nav-muted); }
-  .pd-context-switch select { background: var(--pd-raised-navy); color: var(--pd-white); border-color: var(--pd-raised-navy); max-width: 16rem; }
   .pd-navigation-menu { position: relative; justify-self: end; margin-left: auto; }
   .pd-navigation-menu summary { display: grid; cursor: pointer; place-items: center; width: 2.45rem; height: 2.45rem; border-radius: var(--pd-radius-input); background: var(--pd-raised-navy); list-style: none; }
   .pd-navigation-menu summary::-webkit-details-marker { display: none; }
@@ -126,3 +123,9 @@
     .pd-navigation-menu { grid-row: 1; grid-column: 2; }
   }
 }
+
+/* Unlayered on purpose: on navy surfaces these must win over the shared button and select utilities
+   (bg-background), which otherwise leave white text on a white control. */
+.pd-sidebar-footer button, .pd-navigation-popover > button { justify-self: start; color: var(--pd-white); background: var(--pd-raised-navy); border-color: var(--pd-nav-muted); }
+.pd-sidebar-footer button:hover, .pd-navigation-popover > button:hover { background: var(--pd-accent); color: var(--pd-navy); }
+.pd-context-switch select { background: var(--pd-raised-navy); color: var(--pd-white); border-color: var(--pd-raised-navy); max-width: 16rem; }

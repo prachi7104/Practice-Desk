@@ -9,7 +9,24 @@ import { inspectorHref, type InspectorNavigation } from "./navigation";
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-export function Warnings({ warnings, rows, navigation }: { warnings: Warning[]; rows: number; navigation: InspectorNavigation }) {
+/** Display-only grouping for an exact decimal string. Keeps its precision; JSON export keeps the raw value. */
+export function amount(value: string | undefined, currency: string | null | undefined) {
+  if (value === undefined) return "Not stated";
+  if (!/^-?\d+(\.\d+)?$/.test(value)) return value;
+  const digits = value.split(".")[1]?.length ?? 0;
+  const code = currency?.trim().toUpperCase();
+  const iso = !!code && /^[A-Z]{3}$/.test(code);
+  try {
+    return new Intl.NumberFormat(code === "INR" ? "en-IN" : "en", {
+      ...(iso ? { style: "currency", currency: code } : {}),
+      minimumFractionDigits: digits, maximumFractionDigits: digits,
+    }).format(value as unknown as number); // a string keeps exact decimal precision
+  } catch {
+    return value;
+  }
+}
+
+export function Warnings({ warnings, rows, navigation, currency }: { warnings: Warning[]; rows: number; navigation: InspectorNavigation; currency?: string | null }) {
   const review = warnings.filter(({ severity }) => severity === "review");
   const info = warnings.filter(({ severity }) => severity === "info");
   return (
@@ -26,10 +43,10 @@ export function Warnings({ warnings, rows, navigation }: { warnings: Warning[]; 
           <p className="wrap-anywhere text-sm">{warning.message}</p>
           {warning.calculated !== undefined && (
             <dl className="grid gap-3 tabular-nums sm:grid-cols-2">
-              <div><dt className="text-xs">Reported {warning.code === "total_mismatch" ? "total" : "value"}</dt><dd className="wrap-anywhere text-xl font-bold text-[var(--pd-navy)]">{warning.reported ?? "Not stated"}</dd></div>
-              <div><dt className="text-xs">Calculated {warning.code === "total_mismatch" ? "total" : "value"}</dt><dd className="wrap-anywhere text-xl font-bold text-[var(--pd-navy)]">{warning.calculated}</dd></div>
+              <div><dt className="text-xs">Reported {warning.code === "total_mismatch" ? "total" : "value"}</dt><dd className="wrap-anywhere text-xl font-bold text-[var(--pd-navy)]">{amount(warning.reported, currency)}</dd></div>
+              <div><dt className="text-xs">Calculated {warning.code === "total_mismatch" ? "total" : "value"}</dt><dd className="wrap-anywhere text-xl font-bold text-[var(--pd-navy)]">{amount(warning.calculated, currency)}</dd></div>
               <div className="border-t border-[var(--pd-warning-border)] pt-3 sm:col-span-2">
-                <dt className="inline font-semibold">Difference</dt>{" "}<dd className="inline font-semibold">{warning.difference ?? "Not stated"}</dd>
+                <dt className="inline font-semibold">Difference</dt>{" "}<dd className="inline font-semibold">{amount(warning.difference, currency)}</dd>
               </div>
             </dl>
           )}
