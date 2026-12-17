@@ -99,8 +99,8 @@ export function createGemini(ledger: Ledger, send: typeof fetch = fetch): { name
   };
 }
 
-/** Google says which quota ran out, and sometimes how long to wait. */
-function quotaDetails(body: unknown) {
+/** Google says which quota ran out, and sometimes how long to wait. Shared with anything else that calls Gemini. */
+export function quotaDetails(body: unknown) {
   const details = errorSchema.safeParse(body).data?.error.details ?? [];
   const text = JSON.stringify(details);
   const delay = /"retryDelay":"(\d+(?:\.\d+)?)s"/.exec(text)?.[1];

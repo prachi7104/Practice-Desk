@@ -167,9 +167,10 @@ it("[9] ordinary users cannot call the privileged functions, even naming a real 
       db.rpc("save_extraction", { p_job: randomUUID(), p_lease: randomUUID(), p_type: "invoice", p_data: {}, p_facts: [] }),
       db.rpc("publish_document", { p_job: randomUUID(), p_lease: randomUUID(), p_chunk_count: 1, p_fact_count: 0 }),
       db.rpc("reserve_model_call", { p_job: randomUUID(), p_lease: randomUUID(), p_purpose: "page", p_model: "m", p_page: 1 }),
+      db.rpc("reserve_chat_call", { p_actor, p_workspace: world.workspaces.juniper, p_model: "m" }),
       db.rpc("finish_model_call", { p_call: randomUUID(), p_outcome: "ok", p_status: 200, p_tokens_in: 1, p_tokens_out: 1, p_ms: 1, p_retry_seconds: 0 }),
     ]);
-    expect(attempts.map(({ error }) => error?.code)).toEqual(Array(20).fill("42501"));
+    expect(attempts.map(({ error }) => error?.code)).toEqual(Array(21).fill("42501"));
     // The internal tables are in a schema the Data API does not serve at all.
     for (const table of ["jobs", "uploads", "storage_cleanup", "limits", "output_usage", "model_calls"]) expect((await db.schema("private" as "public").from(table as "profiles").select("*")).error).toBeTruthy();
   }

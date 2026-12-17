@@ -780,6 +780,14 @@ export type Database = {
         Args: { p_job: string; p_lease: string }
         Returns: undefined
       }
+      reserve_chat_call: {
+        Args: { p_actor: string; p_model: string; p_workspace: string }
+        Returns: {
+          call_id: string
+          reason: string
+          wait_seconds: number
+        }[]
+      }
       reserve_model_call: {
         Args: {
           p_job: string
