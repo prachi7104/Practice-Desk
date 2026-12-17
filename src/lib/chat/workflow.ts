@@ -1,0 +1,61 @@
+import type { GroundedAnswer } from "@/lib/answers/grounding";
+import { ANSWER_VERSION, noAnswer, validateAnswer } from "@/lib/answers/grounding";
+import { assembleEvidence } from "@/lib/retrieval/assemble";
+import type { Candidate, Evidence, Snapshot } from "@/lib/retrieval/evidence";
+import type { ChatMessage, ChatResult } from "./types";
+
+export type Cached = { snapshot: Snapshot; evidence: Evidence[] | null; answer: GroundedAnswer | null };
+type Failure = NonNullable<ChatResult["unavailable"]>;
+type Generation = { value: unknown } | { unavailable: Failure };
+
+export type ChatDependencies = {
+  open(): Promise<Cached>;
+  retrieve(snapshot: Snapshot): Promise<Candidate[] | null>;
+  generate(question: string, evidence: Evidence[]): Promise<Generation>;
+  finish(snapshot: Snapshot, result: ChatResult, evidence: Evidence[] | null, answer: GroundedAnswer | null): Promise<ChatMessage | null>;
+};
+
+/** A null snapshot write or retrieval means the caller must retry against the new index. */
+export async function runChat(question: string, dependencies: ChatDependencies) {
+  const started = Date.now();
+  const { snapshot, evidence: cachedEvidence, answer: cachedAnswer } = await dependencies.open();
+  const { ready, processing, failed } = snapshot;
+  let evidence = cachedEvidence;
+  if (!evidence) {
+    const candidates = await dependencies.retrieve(snapshot);
+    if (!candidates) return null;
+    evidence = assembleEvidence(candidates, question);
+  }
+  const incomplete = processing > 0 || failed > 0;
+  let answer = cachedAnswer;
+  let cacheAnswer: GroundedAnswer | null = null;
+  let unavailable: Failure | null = null;
+  let generation: ChatResult["generation"] = answer ? "reused" : "skipped";
+
+  if (!answer && evidence.length) {
+    const generated = await dependencies.generate(question, evidence);
+    if ("unavailable" in generated) unavailable = generated.unavailable;
+    else {
+      generation = "fresh";
+      const checked = validateAnswer(generated.value, evidence, question);
+      if (!checked) unavailable = "unverified";
+      else {
+        answer = checked.answer;
+        if (checked.cacheable && !incomplete) cacheAnswer = answer;
+      }
+    }
+  }
+  if (!answer && !unavailable && !incomplete) {
+    answer = noAnswer;
+    if (!cachedAnswer) cacheAnswer = answer;
+  }
+  const status = unavailable ? "unavailable" : incomplete && (!answer || answer.status === "not_found")
+    ? "incomplete" : answer?.status ?? "incomplete";
+  const result: ChatResult = {
+    answerVersion: ANSWER_VERSION, status, answer, evidence, unavailable, generation, ready, processing, failed,
+    retrieval: cachedEvidence ? "reused" : "fresh", elapsedMs: Math.max(0, Date.now() - started),
+  };
+
+  // Even when a model call fails, completed Ready-only retrieval can be reused. Never save a failure as an answer.
+  return dependencies.finish(snapshot, result, !cachedEvidence || cacheAnswer ? evidence : null, cacheAnswer);
+}

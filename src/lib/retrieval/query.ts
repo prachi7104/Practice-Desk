@@ -1,0 +1,45 @@
+// These are general accounting and contract terms. Keep precise identifiers intact for exact matching.
+const vocabulary = [
+  ["supplier", "seller", "vendor", "supplied", "provides", "distributor"],
+  ["footwear", "shoes", "boots"],
+  ["timber", "lumber", "wood"],
+  ["manufacturer", "manufactured", "producer", "made"],
+  ["gstin", "gst registration", "tax identifier", "tax id"],
+  ["temperature controlled", "cold chain", "refrigerated", "chilled", "reefer"],
+  ["delay", "delayed", "late", "lateness"],
+  ["claim", "claims", "compensation", "remedy request"],
+  ["deadline", "time limit", "cutoff", "how long", "how soon", "within", "days", "hours"],
+  ["give notice", "notify", "report", "submit", "lodge", "file"],
+  ["prevails", "override", "supersedes", "governs", "governing"],
+];
+const stop = new Set("a an are as at be by can could did do does for from had has have how i in is it its me of on or our please say should show tell than that the their them there these they this to us was were what when where which who whose will with would you your".split(" "));
+
+export function normalizeQuestion(question: string) {
+  return question.normalize("NFC").toLowerCase().trim().replace(/\s+/gu, " ");
+}
+
+export function queryTerms(question: string) {
+  const normalized = normalizeQuestion(question);
+  const words = normalized.match(/[\p{L}\p{N}]+(?:[./_-][\p{L}\p{N}]+)*/gu) ?? [];
+  const direct = [...new Set(words.filter((word) => !stop.has(word) && word.length <= 96))].slice(0, 35);
+  const phrase = ` ${words.join(" ").replace(/[-_/]/g, " ")} `;
+  const expanded = vocabulary.filter((group) => group.some((term) => phrase.includes(` ${term} `))).flat();
+  const exact = direct.filter((word) => /\d/.test(word) && (/[^\d]/.test(word) || word.length > 5)).slice(0, 12);
+  return { direct, expanded: [...new Set(expanded)].slice(0, 40), exact };
+}
+
+/** Requested roles reserve a few evidence slots inside the same BM25 results. */
+export function requestedParties(question: string) {
+  const seller = /\b(supplier|seller|vendor|suppl(?:y|ied)|distributor|sold)\b/i.test(question);
+  const manufacturer = /\b(manufactur\w*|producer|made)\b/i.test(question);
+  const roles = [
+    ...(seller ? ["seller"] : []),
+    ...(manufacturer ? ["manufacturer"] : []),
+    ...(/\b(buyer|purchaser|bill to|billed to)\b/i.test(question) ? ["buyer"] : []),
+    ...(/\b(registrant|registration holder)\b/i.test(question) ? ["registrant"] : []),
+  ];
+  return { roles, multipleSellers: seller && !manufacturer && /\band\b|,/i.test(question) };
+}
+
+export const wantsDeadline = (question: string) => /\b(deadline|cut[- ]?off|time limit|how long|how soon|last chance|within (?:how many|\d+))\b/i.test(question);
+export const wantsIdentifiers = (question: string) => /\b(gstins?|tax (?:id(?:entifiers?)?|registration)|registration numbers?)\b/i.test(question);
