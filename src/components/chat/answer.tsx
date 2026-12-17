@@ -85,7 +85,7 @@ export function ChatAnswer({ workspaceId, result, selected, onSelect }: {
       )}
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <Badge variant="secondary">{result.retrieval === "fresh" ? "Fresh retrieval" : "Reused retrieval"}</Badge>
-        {result.generation !== "skipped" && <Badge variant="secondary">{result.generation === "fresh" ? "Fresh generation" : "Reused answer"}</Badge>}
+        {result.generation !== "skipped" && <Badge variant="secondary">{result.generation === "fresh" ? "Fresh generation" : result.generation === "deterministic" ? "From extracted fields" : "Reused answer"}</Badge>}
         <span>{(result.elapsedMs / 1000).toFixed(2)} s</span>
       </div>
     </section>

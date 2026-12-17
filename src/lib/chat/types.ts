@@ -10,7 +10,7 @@ export const resultSchema = coverageSchema.extend({
   evidence: z.array(evidenceSchema).max(MAX_EVIDENCE),
   unavailable: unavailableSchema.nullable(),
   retrieval: z.enum(["fresh", "reused"]),
-  generation: z.enum(["fresh", "reused", "skipped"]),
+  generation: z.enum(["fresh", "reused", "skipped", "deterministic"]),
   elapsedMs: z.number().int().nonnegative(),
 });
 export type ChatResult = z.infer<typeof resultSchema>;

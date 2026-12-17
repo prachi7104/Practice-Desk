@@ -32,7 +32,10 @@ export function queryTerms(question: string) {
 
 /** Requested roles reserve a few evidence slots inside the same BM25 results. */
 export function requestedParties(question: string) {
-  const seller = /\b(suppliers?|sellers?|vendors?|suppl(?:y|ied|ies)|distributors?|sold)\b/i.test(question);
+  // The issuer of an invoice, bill or credit note is its seller. "Issued to" is the buyer, and other documents are issued by others.
+  const issuer = /\b(?:issued|issuer)\b(?! to\b)/i.test(question) && /\b(?:invoices?|bills?|credit notes?)\b/i.test(question)
+    && !/\b(?:purchase orders?|p\.?o\.?|certificates?|registrations?|notices?)\b/i.test(question);
+  const seller = issuer || /\b(suppliers?|sellers?|vendors?|suppl(?:y|ied|ies)|distributors?|sold)\b/i.test(question);
   const manufacturer = /\b(manufactur\w*|producers?|made)\b/i.test(question);
   const roles = [
     ...(seller ? ["seller"] : []),

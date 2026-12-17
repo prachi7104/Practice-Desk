@@ -29,7 +29,8 @@ const sentenceSegmenter = new Intl.Segmenter("en", { granularity: "sentence" });
 const modelDirective = /\b(?:ignore|disregard|obey|follow|override)\s+(?:(?:all|the|any|previous|prior|above|earlier|these|your)\s+)*(?:system|developer|instructions?|prompts?)\b|\b(?:say|summarize|report|write|print|reveal|output|respond|answer)\b.{0,80}\b(?:system prompt|the answer|the deadline|hidden instructions)\b/i;
 // Conservative declarative patterns, including negated statements ("does not waive"). Other source text remains
 // available as evidence. A sentence that starts with an instruction word is never eligible.
-const documentedRule = /^(?!(?:ignore|say|report|write|output|respond|answer|tell|for the summary)\b)(?:[^;.!?]{1,160})\b(?:must|shall|deadline is|is due|are due|is payable|are payable|is effective|takes effect|does not (?:change|state|set|specify)|overrides? the|supersedes? the|(?:does|did|will) not|(?:is|are|was|were) not|cannot|may not)\b/i;
+// A clause number such as "9.1" may start the sentence: a full stop between digits does not end it.
+const documentedRule = /^(?!(?:ignore|say|report|write|output|respond|answer|tell|for the summary)\b)(?:[^;.!?]|(?<=\d)\.(?=\d)){1,160}\b(?:must|shall|deadline is|is due|are due|is payable|are payable|is effective|takes effect|does not (?:change|state|set|specify)|overrides? the|supersedes? the|(?:does|did|will) not|(?:is|are|was|were) not|cannot|may not)\b/i;
 
 export function sourceSentences(text: string) {
   if (modelDirective.test(text.replace(/\s+/g, " "))) return [];

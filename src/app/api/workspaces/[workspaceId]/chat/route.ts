@@ -20,7 +20,7 @@ export const POST = route<{ workspaceId: string }>(async (request, { workspaceId
 
   const store = chatStore(access);
   const provider = answerProvider(store.ledger);
-  const message = await runChat(question, { ...store.forQuestion(question, documentId ?? null, provider.model), generate: provider.generate });
+  const message = await runChat(question, { ...store.forQuestion(question, documentId ?? null, provider.model), generate: provider.generate }, documentId ?? null);
   if (!message) throw new AppError(409, "index_changed", "Searchable documents changed while answering. Ask again to use the latest index.");
   return json({ message }, 201);
 });

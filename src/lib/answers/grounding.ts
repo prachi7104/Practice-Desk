@@ -4,8 +4,10 @@ import { queryTerms, requestedParties, wantsIdentifiers } from "@/lib/retrieval/
 import { answersType, asksForParty, identifierSubject, overriddenFor, precedenceBetween, sameParty, sharesSubject } from "./compatibility";
 import { canonicalWording, sourceSentences } from "./source-wording";
 
-// 4: question-to-evidence compatibility checks and explicit conflicts. A new version withholds older cached answers.
-export const ANSWER_VERSION = "source-bound-4";
+// 5: facts only from the document a question names, quotable numbered clauses, invoice issuers as sellers, answers
+// from facts without a model. 4: question-to-evidence compatibility and explicit conflicts. A new version withholds
+// older cached answers.
+export const ANSWER_VERSION = "source-bound-5";
 const evidenceId = z.string().min(1).max(100);
 const selectionSchema = z.strictObject({
   kind: z.enum(["excerpt", "fact"]),
@@ -90,6 +92,15 @@ function factClaim(item: Evidence, selection: Selection, evidence: Map<string, E
   if (selection.roleEvidenceId && (!related?.text.trim() || related.fact?.kind !== "party" ||
     related.fact.role !== "manufacturer" || fact.kind !== "identifier" || fact.role !== "registrant" ||
     !fact.name || normalized(related.fact.value) !== normalized(fact.name) || related.documentId === item.documentId)) return null;
+  // A question about "invoice NST-441" is answered only from the document that prints NST-441 (or, for a related
+  // registration, from the document that links to it). A fact from another invoice is not about the one asked for.
+  const exact = queryTerms(question).exact;
+  const prints = (documentId: string, term: string) => [...evidence.values()].some((other) => other.documentId === documentId
+    && normalized([other.text, other.fact?.value ?? "", other.context ?? ""].join(" ")).includes(term));
+  if (exact.length && !exact.some((term) => prints(item.documentId, term) || (related && prints(related.documentId, term)))) return null;
+  // A document number the question already states is its subject, not its answer ("Why was invoice X cancelled?" →
+  // "invoice number · X"). Names and GSTINs may still be confirmed ("Is 27… the GSTIN of …?").
+  if (fact.kind === "reference" && normalized(question).includes(normalized(fact.value))) return null;
   if (fact.kind === "identifier") {
     if (!fact.name || !gstin.test(fact.value) || !wantsIdentifiers(question)) return null;
     // "Pine Studio's GSTIN" must be Pine Studio's, not another party's identifier that happens to be in the evidence.

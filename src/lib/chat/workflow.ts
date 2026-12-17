@@ -1,4 +1,5 @@
 import type { GroundedAnswer } from "@/lib/answers/grounding";
+import { deterministicSelection } from "@/lib/answers/deterministic";
 import { ANSWER_VERSION, noAnswer, validateAnswer } from "@/lib/answers/grounding";
 import { assembleEvidence } from "@/lib/retrieval/assemble";
 import type { Candidate, Evidence, Snapshot } from "@/lib/retrieval/evidence";
@@ -16,7 +17,7 @@ export type ChatDependencies = {
 };
 
 /** A null snapshot write or retrieval means the caller must retry against the new index. */
-export async function runChat(question: string, dependencies: ChatDependencies) {
+export async function runChat(question: string, dependencies: ChatDependencies, documentId: string | null = null) {
   const started = Date.now();
   const { snapshot, evidence: cachedEvidence, answer: cachedAnswer } = await dependencies.open();
   const { ready, processing, failed } = snapshot;
@@ -32,7 +33,15 @@ export async function runChat(question: string, dependencies: ChatDependencies) 
   let unavailable: Failure | null = null;
   let generation: ChatResult["generation"] = answer ? "reused" : "skipped";
 
-  if (!answer && evidence.length) {
+  // One clear structured value for a named document or party is answered from the published facts, through the same
+  // checks a model's selection must pass, and without a model call. Anything less goes to the model as before.
+  const fixed = !answer && evidence.length ? deterministicSelection(question, evidence, documentId) : null;
+  const direct = fixed ? validateAnswer(fixed, evidence, question) : null;
+  if (direct && direct.answer.status === "answered" && direct.answer.uncertainty === null) {
+    answer = direct.answer;
+    generation = "deterministic";
+    if (direct.cacheable && !incomplete) cacheAnswer = answer;
+  } else if (!answer && evidence.length) {
     const generated = await dependencies.generate(question, evidence);
     if ("unavailable" in generated) unavailable = generated.unavailable;
     else {
