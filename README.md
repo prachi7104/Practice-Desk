@@ -13,6 +13,14 @@ text, and exports JSON. **Ask your documents** searches one client's Ready docum
 answers only in the documents' own words or from checked values, with a link to the exact place in each source.
 If the model is unavailable it still shows the ranked passages.
 
+| Practice overview | Document inspector | Ask your documents |
+|---|---|---|
+| ![Practice overview](docs/reports/phase-5-screenshots/03-practice-overview.png) | ![Inspector with a highlighted source](docs/reports/phase-5-screenshots/05-document-inspector.png) | ![Cited answer](docs/reports/phase-5-screenshots/06-evidence-chat.png) |
+
+**For reviewers:** [demo guide](docs/submission/demo-guide.md) (5–10 minutes, with ready-to-copy questions) ·
+[requirements matrix](docs/submission/requirements-matrix.md) · [evaluation](docs/submission/evaluation.md) ·
+[HLD](HLD/README.md) · [LLD](LLD/README.md). Demo sign-ins are supplied privately with the submission.
+
 ## Run it
 
 Needs Node 24 and a Supabase project.
@@ -29,6 +37,16 @@ npm run dev
 Uploads start their own processing. To add the once-a-minute schedule that also finishes interrupted work,
 link the Vercel project (`npx vercel link`), run `npm run scheduler:configure -- https://your-app.vercel.app`,
 then deploy. It creates and stores a secret without showing it.
+
+| Variable | Where | Needed |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Browser and server | Yes |
+| `SUPABASE_SECRET_KEY` | Server only | Yes |
+| `GEMINI_API_KEY` | Server only; a free-tier key with billing off | Yes, for scans and answers |
+| `GEMINI_MODEL` | Server only | No; defaults to `gemini-3.5-flash-lite` |
+| `JOB_RUNNER_SECRET` | Server and Vault, set by `npm run scheduler:configure` | No; without it only uploads start the worker |
+
+[`.env.example`](.env.example) has placeholders only. Real values go in `.env.local`, which Git ignores.
 
 `npm run seed:demo` adds two example practices and writes their logins to `.demo-credentials.json`,
 which Git ignores.
@@ -82,7 +100,7 @@ is using, so they run in CI, where everything is thrown away afterwards.
 | Tailwind CSS, shadcn/ui, Base UI, Lucide | Interface |
 | Zod, Vitest, ESLint | Request checks, tests, linting |
 | Google Gemini API (free tier, `gemini-3.5-flash-lite`) | Reading scans, photos, pictures and handwriting |
-| Claude Code, ChatGPT, Codex | Planning, writing and reviewing code. Codex wrote search, grounded answers and chat (`src/lib/retrieval`, `src/lib/answers`, `src/lib/chat`, the chat page and route, migrations `040000`–`060000`); Claude Code reviewed and integrated them and wrote the rest. |
+| Claude Code, ChatGPT, Codex | Planning, writing, reviewing and testing code. Codex wrote search, grounded answers and chat (`src/lib/retrieval`, `src/lib/answers`, `src/lib/chat`, the chat page and route, migrations `040000`–`060000`) and most of the Oxford Blue interface redesign (design tokens, fonts, app shell, overview, documents table, inspector and chat views). Claude Code took over the unfinished redesign, completed, integrated and verified it, reviewed and integrated Codex's chat work, wrote the rest, and prepared these submission documents. ChatGPT helped plan and review. |
 
 ## Known limits
 
@@ -108,4 +126,5 @@ is using, so they run in CI, where everything is thrown away afterwards.
 
 More detail: [design](docs/plans/2026-12-16-practice-desk-design.md) · [HLD](HLD/README.md) ·
 [LLD](LLD/README.md) · reports: [1](docs/reports/phase-1-implementation.md), [2](docs/reports/phase-2-implementation.md), [3](docs/reports/phase-3-implementation.md),
-[4](docs/reports/phase-4-retrieval-chat.md), [integration](docs/reports/phase-4-integration.md)
+[4](docs/reports/phase-4-retrieval-chat.md), [4 integration](docs/reports/phase-4-integration.md),
+[5 interface](docs/reports/phase-5-integration.md), [submission preparation](docs/reports/phase-6-submission-preparation.md)

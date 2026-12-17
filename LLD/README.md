@@ -238,6 +238,38 @@ accepted for five minutes, because `pg_net` stores headers in a table. The endpo
 afterwards. Replaying a call is harmless: claiming decides who works. `npm run scheduler:configure` creates
 the secret inside Vault and passes it to Vercel without showing it; run it again to rotate.
 
+### From upload to search
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant S as Server
+  participant D as Database
+  participant W as Worker (same app)
+  participant G as Gemini
+  B->>S: finalize upload
+  S->>D: finalize_upload: document (queued) and job, one transaction
+  S-->>B: 202 document id
+  S->>W: start after the response
+  D->>W: or the scheduler, every minute when work is due
+  W->>D: claim_job: lease token, generation N
+  loop each page not yet saved
+    W->>W: read text by position, or draw the page
+    W->>D: reserve_model_call (budgets, under a lock)
+    W->>G: picture of the page
+    G-->>W: JSON lines, boxes, handwriting flags
+    W->>D: save_page (token, generation N), renew lease
+  end
+  W->>D: save_extraction, save_chunks: record, warnings, passages, facts
+  W->>D: publish_document: all present, index_generation = N, Ready, index_version + 1
+  Note over D: Readers see generation N only from this commit
+  B->>S: question
+  S->>D: chat_retrieve: snapshot, BM25 over Ready documents' generation N
+```
+
+A worker without the current token writes nothing. A page is saved once, so a retry continues where the last
+worker stopped. Until `publish_document` commits, readers keep seeing the previous generation or nothing.
+
 ## Reading pages
 
 `src/lib/processing/contract.ts` is the boundary. `reader.open(file, { maxPages, model })` returns an
@@ -379,7 +411,7 @@ source wording), `src/lib/chat` (workflow, database calls, types). SQL: migratio
 
 `POST /api/workspaces/:workspaceId/chat` takes `{ "question": string ≤ 500, "documentId"?: uuid }` and returns
 201 `{ "message": { id, question, documentId, createdAt, result } }`. `result` has `status` (`answered`,
-`partial`, `conflict`, `not_found`, `incomplete` or `unavailable`), `answer` (rendered claims, each with its
+`partial`, `not_found`, `incomplete` or `unavailable`; `conflict` is reserved and not yet set), `answer` (rendered claims, each with its
 citations), up to 8 `evidence` items, `unavailable` (why no answer: `timeout`, `rate_limit`, `quota`, `busy`,
 `provider`, `invalid_response`, `unverified`), `retrieval` and `generation` (`fresh`, `reused` or `skipped`), the
 `ready`, `processing` and `failed` counts, and `elapsedMs`. 409 `index_changed` means ask again. `GET` returns

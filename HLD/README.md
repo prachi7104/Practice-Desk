@@ -140,6 +140,71 @@ Planning assumptions: 1,000 firms, 5,000 accountants with 2,000 active a day, 20
   no words with the answer. 40,000 questions a day on the free model is far over its quota; repeated questions
   are served from the cache.
 
+### Measured here, estimated beyond
+
+| | Measured on the prototype (free plans) | Estimate for the planning load |
+|---|---|---|
+| Documents | 15 fixtures uploaded together: 298.8 s to all Ready with 2 workers; one digital PDF 1.7–22 s, one scan 8–35 s, including queueing | 20,000 a day, mostly in an 8-hour working day: about 0.7 a second, several times that at month-end |
+| Pages read by the model | 7 calls for the 15 fixtures | If 30% of 60,000 pages are scans: about 18,000 calls a day |
+| Questions | Ranking 88–109 ms; answer with a model call 3.7–5.3 s; reused answer 83 ms | 40,000 a day; at a 50% reuse rate about 20,000 model calls |
+| Workers | 2 at once, 1 per firm | At about 10 s a document, 7–10 busy workers on average and 20–30 at peaks |
+
+The estimates are arithmetic from these assumptions, not load tests.
+
+### Capacity plan
+
+1. **Model quota first.** About 38,000 calls a day is roughly 75 times the free Flash-Lite allowance. Move to a
+   paid tier and keep counting calls in the database so the same per-firm and per-document caps hold.
+2. **Separate document workers.** Run the existing worker code as its own service that pulls from the same
+   queue. Raise the job limits to the worker count, keeping one per firm by default and allowing a larger
+   per-firm share for big firms through `private.firm_limits`.
+3. **Database.** Paid compute with a connection pooler. Verify sessions from signed tokens rather than one Auth
+   call per request.
+4. **Storage.** Originals grow by roughly 20,000 × 0.5 MB = 10 GB a day at an assumed average size. Use paid
+   object storage with lifecycle rules; stored readings are about 60 KB a document (813 KiB for the 14 fixtures).
+5. **Search.** Per-generation term statistics or a search index once a workspace reaches thousands of documents
+   (above).
+
+### Signals to watch
+
+All are queries over tables that already exist. No dashboard or alerting is built.
+
+| Signal | Source | Act when |
+|---|---|---|
+| Backlog: queued jobs, and the age of the oldest, overall and per firm | `private.jobs` (`state`, `created_at`, `firm_id`) | The oldest job waits more than a few minutes |
+| Processing time and failures by code and stage | `private.jobs`, `documents.error_code`, `failed_stage` | A code that was rare becomes common |
+| Model calls, refusals, 429/503 and deferrals; quota left | `private.model_calls` | Deferrals grow or the daily budget runs out before evening |
+| Question latency and outcome mix (`answered`, `unverified`, `unavailable`) | `private.chat_messages` (result `elapsedMs`, `status`) | Latency rises or `unavailable` grows |
+| Cache reuse rate | `private.search_cache`, `retrieval` and `generation` in results | Reuse falls after a ranking change |
+| Stored bytes per firm and in total | `private.output_usage`, storage totals | A firm nears its cap |
+
+### Fairness and shared limits
+
+Every shared resource has a per-firm cap enforced in the database under a lock: one running job per firm, with
+claims going to the firm served longest ago; 90 document model calls per firm per day and a share kept for chat;
+100 chat calls per firm and 40 per person a day; 100 MB of files and 32 MiB of readings per firm. One firm's batch
+therefore delays only that firm. A busy firm still waits for its own turn, which is the cost of this simple rule.
+
+### When a dependency fails
+
+| Failure | What happens |
+|---|---|
+| Gemini busy, rate limited or out of quota | Document jobs wait without using an attempt; questions show the ranked passages and say why there is no answer |
+| Gemini refuses a page or returns something unusable | The page fails with a reason after three tries; earlier readings stay visible |
+| Worker stops mid-document | The lease expires, the next worker continues after the last saved page |
+| Storage or database error | Transient: retried with back-off, at most three attempts, never past 24 hours |
+| Scheduler stops | Uploads and retries still start the worker directly; only interrupted work waits |
+
+### Cost trade-offs
+
+| Choice | Saves | Costs |
+|---|---|---|
+| Digital PDFs read by layout, the model only for pictures | Most pages need no model call | A layout reader to maintain; unusual layouts need rules |
+| BM25 in Postgres, no vector store | No second service, no embedding calls, no index to keep in step | Questions that share no words with the answer can miss |
+| One model call per question, answers reused for 15 minutes | Repeated questions cost nothing | Answers read as quotations |
+| Queue in Postgres | No message broker | Throughput limited by the app's function time until workers are separated |
+| Free plans | Nothing to pay | Quotas, a database that pauses after a week, and two workers
+
 ## Known limits
 
 - Unverified emails, no ownership transfer, no member or document removal, and no audit log.
