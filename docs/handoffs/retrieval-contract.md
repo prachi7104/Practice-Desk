@@ -206,7 +206,7 @@ Deleting a document does not change it either, but the app has no way to delete 
 * The page shows that page of the original with the box outlined, and highlights the line in the
   transcription. Anything invalid in the address falls back to page 1 with nothing highlighted.
 * The page requires the document to belong to that workspace, and answers 404 otherwise.
-* The JSON export is `GET /api/documents/{id}/export`. Every `source` in it carries `documentId`.
+* The JSON export is `GET /api/documents/{id}/export`: `{ document, extraction, pages: [{ page, method, rotation, width, height, content }] }`. Every `source` in it carries `documentId`.
 
 ## Modules
 

@@ -59,13 +59,17 @@ export async function getExtraction(documentId: string, generation: number) {
   return (data?.data ?? null) as unknown as Extraction | null;
 }
 
-export type PageView = Pick<ExtractedPage, "method" | "width" | "height"> & ReturnType<typeof upgradeContent> & { page: number };
+export type PageView = Pick<ExtractedPage, "method" | "width" | "height" | "rotation"> & ReturnType<typeof upgradeContent> & { page: number };
+type Reader = Awaited<ReturnType<typeof createServerSupabase>>;
 
-/** Row-level security returns pages only once the document is Ready. */
-export async function getPage(documentId: string, generation: number, page: number): Promise<PageView | null> {
-  const supabase = await createServerSupabase();
-  const { data, error } = await supabase.from("document_pages").select("method, width, height, content")
+/**
+ * Row-level security returns pages only once the document is Ready. Code that reads pages after the request
+ * has been answered, such as a streamed export, passes a client made while the request was still open.
+ */
+export async function getPage(documentId: string, generation: number, page: number, reader?: Reader): Promise<PageView | null> {
+  const supabase = reader ?? (await createServerSupabase());
+  const { data, error } = await supabase.from("document_pages").select("method, width, height, rotation, content")
     .eq("document_id", documentId).eq("generation", generation).eq("page_no", page).maybeSingle();
   if (error) throw unavailable();
-  return data && { page, method: data.method as PageView["method"], width: data.width, height: data.height, ...upgradeContent(data.content) };
+  return data && { page, method: data.method as PageView["method"], width: data.width, height: data.height, rotation: data.rotation as PageView["rotation"], ...upgradeContent(data.content) };
 }
