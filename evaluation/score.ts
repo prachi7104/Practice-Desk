@@ -8,7 +8,7 @@ export type Read = { outcome: string; extraction: Extraction | null; pages: { pa
 type Count = [right: number, of: number];
 export type Score = {
   file: string; outcome: boolean; type: boolean | null;
-  fields: Count; rows: Count; sum: boolean | null; cells: Count; text: Count; hand: Count;
+  fields: Count; rows: Count; sum: boolean | null; cells: Count; allRows: Count; text: Count; hand: Count;
   warnings: Count; falseAlarms: string[]; vision: boolean | null; rotation: boolean | null;
   calls: number; ms: number; misses: string[];
 };
@@ -36,7 +36,7 @@ export function score(file: string, expected: Expected, read: Read): Score {
     return [checks.filter(([ok]) => ok).length, checks.length];
   };
   const result: Score = {
-    file, outcome: read.outcome === expected.outcome, type: null, fields: [0, 0], rows: [0, 0], sum: null, cells: [0, 0], text: [0, 0], hand: [0, 0],
+    file, outcome: read.outcome === expected.outcome, type: null, fields: [0, 0], rows: [0, 0], sum: null, cells: [0, 0], allRows: [0, 0], text: [0, 0], hand: [0, 0],
     warnings: [0, 0], falseAlarms: [], vision: null, rotation: null, calls: read.calls, ms: read.ms, misses,
   };
   if (!result.outcome) misses.push(`outcome ${read.outcome}`);
@@ -75,14 +75,28 @@ export function score(file: string, expected: Expected, read: Read): Score {
           checks.push([clean(found) === clean(truth[at]), `${key} ${column}: ${JSON.stringify(found)}`]);
         });
       } else {
+        // Each value must sit under its own column heading, not merely somewhere in the row.
         const tables = read.pages.find(({ page }) => page === where.page)?.content.tables ?? [];
-        const row = tables.flatMap(({ rows: found }) => found).find(({ cells }) => cells.some((cell) => clean(cell) === key));
+        const found = tables.flatMap((table) => table.rows.map((row) => ({ row, columns: table.columns.map(clean) })))
+          .find(({ row }) => row.cells.some((cell) => clean(cell) === key));
         truth.forEach((cell, at) => {
-          if (cell) checks.push([Boolean(row?.cells.some((found) => clean(found) === clean(cell))), `${key} ${columns[at]}: ${JSON.stringify(row?.cells ?? null)}`]);
+          if (!cell) return;
+          const column = found?.columns.indexOf(clean(columns[at])) ?? -1;
+          const value = column < 0 ? null : found!.row.cells[column] ?? null;
+          checks.push([clean(value) === clean(cell), `${key} ${columns[at]}: ${JSON.stringify(value)}`]);
         });
       }
     }
     result.cells = count(checks);
+  }
+
+  if (expected.allRows) {
+    const rows = x.register?.rows ?? [];
+    result.allRows = count(expected.allRows.map(([page, ...cells], at) => {
+      const row = rows[at];
+      const same = row?.source.page === page && row.cells.length === cells.length && row.cells.every((cell, index) => clean(cell) === clean(cells[index]));
+      return [same, `register row ${at + 1}: ${JSON.stringify(row?.cells ?? null)}`];
+    }));
   }
 
   const transcript = clean(read.pages.flatMap(({ content }) => content.lines.map((line) => line.text.replaceAll("\t", " "))).join(" "));
@@ -106,7 +120,7 @@ export function score(file: string, expected: Expected, read: Read): Score {
   return result;
 }
 
-const sum = (scores: Score[], key: "fields" | "rows" | "cells" | "text" | "hand" | "warnings"): Count => scores.reduce<Count>(([a, b], score) => [a + score[key][0], b + score[key][1]], [0, 0]);
+const sum = (scores: Score[], key: "fields" | "rows" | "cells" | "allRows" | "text" | "hand" | "warnings"): Count => scores.reduce<Count>(([a, b], score) => [a + score[key][0], b + score[key][1]], [0, 0]);
 const share = ([right, of]: Count) => (of === 0 ? "–" : `${right}/${of} (${((right / of) * 100).toFixed(1)}%)`);
 const yes = (value: boolean | null) => (value === null ? "–" : value ? "yes" : "**no**");
 
@@ -121,9 +135,9 @@ export function report(title: string, scores: Score[], note: string) {
     `* Document type: ${scores.filter((s) => s.type).length}/${scores.filter((s) => s.type !== null).length}`,
     `* Fields: ${share(sum(scores, "fields"))}`, `* Rows found: ${share(sum(scores, "rows"))}`,
     `* Row amounts add up to the printed net: ${scores.filter((s) => s.sum).length}/${scores.filter((s) => s.sum !== null).length}`,
-    `* Table cells checked: ${share(sum(scores, "cells"))}`, `* Transcription snippets present: ${share(sum(scores, "text"))}`,
+    `* Table cells checked: ${share(sum(scores, "cells"))}`, `* Register rows matching the printed register in every cell: ${share(sum(scores, "allRows"))}`, `* Transcription snippets present: ${share(sum(scores, "text"))}`,
     `* Handwritten notes read as written (an unreadable mark counts when reported as unreadable): ${share(sum(scores, "hand"))}`,
-    `* Expected warnings shown: ${share(sum(scores, "warnings"))}`, `* Other review warnings (possible false alarms): ${scores.reduce((n, s) => n + s.falseAlarms.length, 0)}`,
+    `* Expected warnings shown: ${share(sum(scores, "warnings"))}`, `* Review warnings with a code not expected for that file (possible false alarms): ${scores.reduce((n, s) => n + s.falseAlarms.length, 0)}`,
     `* Model calls: ${scores.reduce((n, s) => n + s.calls, 0)}`, `* Total processing time: ${(scores.reduce((n, s) => n + s.ms, 0) / 1000).toFixed(1)} s`,
     "", "## Differences", "");
   for (const s of scores) for (const what of [...s.misses, ...s.falseAlarms.map((alarm) => `extra warning ${alarm}`)]) lines.push(`* ${s.file}: ${what}`);

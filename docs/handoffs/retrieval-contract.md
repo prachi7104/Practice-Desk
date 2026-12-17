@@ -11,8 +11,10 @@ it says so.
 | Code checkpoint | `261207f390d5ca45447bd7042af8f92819e87a65` (extraction, facts, passages, inspector, export, tests) |
 | Plus | `325aa94098b5f950614042855119eb334d108d04`: `reserve_chat_call`, the chat share of the model budget |
 | Branch | `main` on GitHub. Start a worktree from `325aa94` or later. |
-| Hosted database | All migrations up to `20261218030000_chat_calls.sql` are applied to `uklwdmjdqydhudikczws`. |
-| Production | Not deployed yet. The live site still runs Phase 2 code, so it can't process uploads until I deploy. |
+| Hosted database | Phase 3 migrations up to `20261218030000_chat_calls.sql`, then Phase 4's `040000`–`060000` and `20261218070000_review_count.sql`. |
+| Production | Phase 3 was deployed at `d35a2d6`. Phase 4 was integrated into `main` afterwards; see `docs/reports/phase-4-integration.md`. |
+
+This page describes what Phase 3 handed over. Statements marked "at the checkpoint" were true then and have since been resolved.
 
 ## Pages: `public.document_pages`
 
@@ -128,7 +130,8 @@ Facts never assume that the same name means the same GSTIN. A seller and a manuf
   To read several tables consistently while a publish may happen, read `index_generation` first and filter on
   it. `getGeneration()` in `src/lib/documents/queries.ts` does this.
 * New columns on `documents`, readable by users: `doc_type`, `review_count` (warnings with severity `review`),
-  `refreshing`.
+  `refreshing`. Until `20261218070000_review_count.sql` the count included info notes too; it now counts review
+  warnings only.
 
 ## `workspaces.index_version`
 
@@ -232,9 +235,6 @@ scripts need the request nonce, and inline `style` attributes are blocked in pro
 * Extraction `version 1` may gain **optional** fields before Phase 3 ends. Existing fields won't change meaning.
 * The model-assisted field step (purpose `fields`) is not implemented. No field has `by: "model"` yet.
 * Chunks carry no box (see "Source anchors and boxes").
-* The page image route `GET /api/documents/{id}/pages/{n}/image` is new. It has been tested on my machine but
-  not yet on Vercel.
-* The fixture evaluation is not finished, so there are no accuracy figures yet. Those go in
-  `docs/reports/phase-3-implementation.md`.
-* The production deployment is pending. Until then the hosted database has the new functions but the live
-  worker is Phase 2 code, so don't test against the live URL.
+* At the checkpoint, the page image route was untested on Vercel, the fixture evaluation was unfinished and production
+  ran Phase 2 code. All three are resolved: see `docs/reports/phase-3-implementation.md` (deployed, with results)
+  and `evaluation/results/offline.md`.

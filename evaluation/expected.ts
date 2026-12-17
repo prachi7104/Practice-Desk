@@ -1,3 +1,5 @@
+import { REGISTER_ROWS } from "./register-rows";
+
 // What a careful person reads in each supplied fixture. Printed values were read from the documents
 // themselves, and every table total below was checked by adding up its rows. These values are used
 // here and in tests only. Application code never sees them.
@@ -13,6 +15,8 @@ export type Expected = {
   rows?: { count: number; sumOf?: "amount" | "gross"; sum?: string };
   /** Rows checked cell by cell. `in`: invoice items or a page's table. Numbers are compared without commas; "" is not checked. */
   cells?: { in: "items" | { page: number }; columns: string[]; rows: string[][] };
+  /** Every register row in order, as [page, ...cells]. Each must match the extraction exactly, on the same page. */
+  allRows?: [number, ...string[]][];
   /** Text that must appear in the transcription, as printed. */
   text?: string[];
   /** Notes added by hand, as written. `null` is a mark that cannot be read. */
@@ -27,12 +31,16 @@ export type Expected = {
 const table = (text: string) => text.trim().split("\n").map((line) => line.split("|").map((cell) => cell.trim()));
 const money = (value: number) => value.toLocaleString("en-US", { minimumFractionDigits: 2 });
 
-// The first page of the timber invoice, which the PNG and the rotated JPEG also show.
+// The timber invoice. Its first page is also what the PNG and the rotated JPEG show.
 const WOOD = ["Kiln-dried pine board", "Structural plywood sheet", "Timber brace tapered", "Hardwood pallet runner"];
 const HSN = ["4407", "4412", "4421", "4407"];
 const TIMBER: [number, number, number][] = [[10, 353, 3530], [17, 688, 11696], [3, 198, 594], [41, 293, 12013], [30, 365, 10950], [13, 700, 9100], [46, 192, 8832], [9, 287, 2583],
   [49, 359, 17591], [43, 694, 29842], [24, 204, 4896], [7, 299, 2093], [16, 353, 5648], [19, 688, 13072], [5, 198, 990], [22, 293, 6446]];
-const timberRows = TIMBER.map(([quantity, price, amount], at) => [`CT-${String(at + 1).padStart(3, "0")}`, `${WOOD[at % 4]} / lot ${String(at + 7).padStart(2, "0")}`, HSN[at % 4]!, `${quantity} EA`, money(price), "18%", money(amount)]);
+// Page 2 of the two-page scan, read from the page itself.
+const TIMBER_PAGE_2: [number, number, number][] = [[40, 365, 14600], [13, 700, 9100], [37, 192, 7104], [45, 287, 12915], [48, 359, 17232], [29, 694, 20126], [47, 204, 9588], [5, 299, 1495]];
+const timberRow = ([quantity, price, amount]: [number, number, number], at: number) => [`CT-${String(at + 1).padStart(3, "0")}`, `${WOOD[at % 4]} / lot ${String(at + 7).padStart(2, "0")}`, HSN[at % 4]!, `${quantity} EA`, money(price), "18%", money(amount)];
+const timberRows = TIMBER.map(timberRow);
+const timberAllRows = [...TIMBER, ...TIMBER_PAGE_2].map(timberRow);
 const timberColumns = ["sku", "description", "hsn", "quantity unit", "unitPrice", "taxRate", "amount"];
 const timberText = ["CT-205", "Cedarline Timber Company", "05DEMOX0205T1ZX", "Juniper Transit", "PO-CT-205", "Page subtotal"];
 const timberParties = { "seller.name": "Cedarline Timber Company", "seller.gstin": "05DEMOX0205T1ZX", "buyer.name": "Juniper Transit", "invoice.number": "CT-205", "invoice.date": "2026-12-02", "invoice.currency": "INR" };
@@ -50,7 +58,7 @@ export const EXPECTED: Record<string, Expected> = {
     folder: "01_Juniper_Transit", outcome: "ready", type: "invoice", visionPages: 2,
     fields: { ...timberParties, "total.net": "232036.00", "total.tax": "41766.48", "invoice.total": "273877.48" },
     rows: { count: 24, sumOf: "amount", sum: "232036.00" },
-    cells: { in: "items", columns: timberColumns, rows: timberRows },
+    cells: { in: "items", columns: timberColumns, rows: timberAllRows },
     text: timberText, hand: ["Recheck freight - hold for review"],
     warnings: [{ code: "total_mismatch", difference: "75.00" }, { code: "handwriting" }],
   },
@@ -85,7 +93,7 @@ export const EXPECTED: Record<string, Expected> = {
   },
   "04_GST_sectionwise_invoice_register.pdf": {
     folder: "02_Meridian_Venue_Works", outcome: "ready", type: "gst_register",
-    rows: { count: 173 },
+    rows: { count: 173 }, allRows: REGISTER_ROWS,
     cells: { in: { page: 1 }, columns: ["#", "Section", "Period", "Counterparty", "GSTIN sample", "Place of supply", "Document no.", "Doc date", "Rate", "Taxable INR", "Tax INR", "Gross INR"],
       rows: [["1", "B2B", "Oct 2026", "Mallowleaf Events", "05DEMOX0830D1ZX", "05-Demo district", "MVW-0514", "01/10/2026", "18%", "1,158.00", "208.44", "1,366.44"]] },
     warnings: [],
@@ -97,7 +105,7 @@ export const EXPECTED: Record<string, Expected> = {
   "02_vendor_agreement_24_pages.pdf": { folder: "03_Cedar_Fulfilment", outcome: "ready", type: "agreement", text: ["Vendor Service Agreement", "1.1 Applicability"], warnings: [] },
   "03_mixed_packet_handwritten_receiving_log.pdf": {
     folder: "03_Cedar_Fulfilment", outcome: "ready", type: "other", visionPages: 1,
-    cells: { in: { page: 2 }, columns: ["Item", "Count", "Status", "Note"], rows: table(`
+    cells: { in: { page: 2 }, columns: ["Description", "Qty", "Decision", "Operator remarks"], rows: table(`
       Pallets cold room A|16|accepted|Seal good
       Pallets cold room B|12|accepted|Hold 2 for check
       Thermal sleeves|47|accepted|3 damp
