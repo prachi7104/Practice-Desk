@@ -1,5 +1,6 @@
 // Compares what Practice Desk read from a fixture with what a person reads in it. Each measure keeps its
-// own count, so a perfect table cannot hide a missing note, and the other way round.
+// own count, so a perfect table cannot hide a missing note, and the other way round. Extra rows count against
+// the row measures, a cell expected to be blank must be blank, and page-tagged cells and snippets must be on that page.
 import type { Extraction } from "@/lib/extraction/schema";
 import type { PageContent } from "@/lib/processing/contract";
 import type { Expected } from "./expected";
@@ -52,8 +53,10 @@ export function score(file: string, expected: Expected, read: Read): Score {
 
   const list = x.register?.rows.map(({ cells }) => cells) ?? x.invoice?.items ?? [];
   if (expected.rows) {
-    result.rows = [Math.min(list.length, expected.rows.count), expected.rows.count];
-    if (list.length !== expected.rows.count) misses.push(`${list.length} rows`);
+    // Missing and extra rows both count against it: 2 rows read where 1 is printed scores 0 of 1.
+    const { count: printed } = expected.rows;
+    result.rows = [Math.max(0, printed - Math.abs(list.length - printed)), printed];
+    if (list.length !== printed) misses.push(`${list.length} rows where ${printed} are printed`);
     if (expected.rows.sum && x.invoice) {
       const total = x.invoice.items.reduce((sum, item) => sum + Math.round(Number(item.amount ?? NaN) * 100), 0) / 100;
       result.sum = total.toFixed(2) === expected.rows.sum;
@@ -65,14 +68,17 @@ export function score(file: string, expected: Expected, read: Read): Score {
     const { columns, rows } = expected.cells;
     const where = expected.cells.in;
     const checks: [boolean, string][] = [];
-    for (const truth of rows) {
-      const key = clean(truth.find(Boolean));
+    rows.forEach((truth, index) => {
+      const key = clean(truth.find((cell) => cell));
+      // null: not checked. "": printed blank, so the extraction must be blank too. A row that is not found fails every cell.
       if (where === "items") {
-        const item = x.invoice?.items.find((entry) => [entry.sku, entry.description].some((value) => clean(value) === key));
+        const page = expected.cells!.pages?.[index];
+        const item = x.invoice?.items.find((entry) => [entry.sku, entry.description].some((value) => clean(value) === key)
+          && (page === undefined || entry.source.page === page));
         columns.forEach((column, at) => {
-          if (!truth[at]) return;
+          if (truth[at] === null || truth[at] === undefined) return;
           const found = !item ? null : column === "quantity unit" ? `${item.quantity ?? ""} ${item.unit ?? ""}` : (item[column as "sku"] ?? null);
-          checks.push([clean(found) === clean(truth[at]), `${key} ${column}: ${JSON.stringify(found)}`]);
+          checks.push([!!item && clean(found) === clean(truth[at]), `${key}${page ? ` (page ${page})` : ""} ${column}: ${item ? JSON.stringify(found) : "row not found"}`]);
         });
       } else {
         // Each value must sit under its own column heading, not merely somewhere in the row.
@@ -80,27 +86,35 @@ export function score(file: string, expected: Expected, read: Read): Score {
         const found = tables.flatMap((table) => table.rows.map((row) => ({ row, columns: table.columns.map(clean) })))
           .find(({ row }) => row.cells.some((cell) => clean(cell) === key));
         truth.forEach((cell, at) => {
-          if (!cell) return;
+          if (cell === null || cell === undefined) return;
           const column = found?.columns.indexOf(clean(columns[at])) ?? -1;
           const value = column < 0 ? null : found!.row.cells[column] ?? null;
-          checks.push([clean(value) === clean(cell), `${key} ${columns[at]}: ${JSON.stringify(value)}`]);
+          checks.push([column >= 0 && clean(value) === clean(cell), `${key} ${columns[at]}: ${found ? JSON.stringify(value) : "row not found"}`]);
         });
       }
-    }
+    });
     result.cells = count(checks);
   }
 
   if (expected.allRows) {
     const rows = x.register?.rows ?? [];
-    result.allRows = count(expected.allRows.map(([page, ...cells], at) => {
+    const checks: [boolean, string][] = expected.allRows.map(([page, ...cells], at) => {
       const row = rows[at];
       const same = row?.source.page === page && row.cells.length === cells.length && row.cells.every((cell, index) => clean(cell) === clean(cells[index]));
       return [same, `register row ${at + 1}: ${JSON.stringify(row?.cells ?? null)}`];
-    }));
+    });
+    // Each register row read beyond the printed ones is one more row that does not match.
+    for (const extra of rows.slice(expected.allRows.length)) checks.push([false, `extra register row: ${JSON.stringify(extra.cells)}`]);
+    result.allRows = count(checks);
   }
 
-  const transcript = clean(read.pages.flatMap(({ content }) => content.lines.map((line) => line.text.replaceAll("\t", " "))).join(" "));
-  result.text = count((expected.text ?? []).map((snippet) => [transcript.includes(clean(snippet)), `text "${snippet}"`]));
+  // A snippet must be within one page: on its tagged page, or on any single page when untagged.
+  const pageText = new Map(read.pages.map(({ page, content }) => [page, clean(content.lines.map((line) => line.text.replaceAll("\t", " ")).join(" "))]));
+  result.text = count((expected.text ?? []).map((entry) => {
+    const [page, snippet] = typeof entry === "string" ? [null, entry] : entry;
+    const found = page === null ? [...pageText.values()].some((text) => text.includes(clean(snippet))) : !!pageText.get(page)?.includes(clean(snippet));
+    return [found, `text "${snippet}"${page === null ? "" : ` on page ${page}`}`];
+  }));
   const notes = x.annotations.map(({ text }) => (text === null ? null : clean(text)));
   result.hand = count((expected.hand ?? []).map((note) => [notes.includes(note === null ? null : clean(note)), `note ${JSON.stringify(note)} (read ${JSON.stringify(notes)})`]));
 

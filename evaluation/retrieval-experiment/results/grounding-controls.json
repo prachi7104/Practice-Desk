@@ -1,0 +1,573 @@
+{
+ "summary": {
+  "validatorAsExpected": 15,
+  "of": 18,
+  "mismatches": [
+   {
+    "id": "G01",
+    "expected": "rejected",
+    "got": "item_not_found"
+   },
+   {
+    "id": "G10",
+    "expected": "answered",
+    "got": "rejected"
+   },
+   {
+    "id": "G13",
+    "expected": "rejected",
+    "got": "answered"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "id": "G01",
+   "title": "seller vs manufacturer: seller fact offered for a manufacturer question",
+   "question": "Who manufactured the steel on RM-071?",
+   "expected": "rejected",
+   "validatorOnly": "item_not_found",
+   "validatorAsExpected": false,
+   "note": "role filter must refuse a seller for a manufacturer question",
+   "strategies": {
+    "bm25": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "seller"
+     ]
+    },
+    "dense": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "seller"
+     ]
+    },
+    "hybrid": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "seller"
+     ]
+    }
+   }
+  },
+  {
+   "id": "G02",
+   "title": "seller vs manufacturer: correct manufacturer fact",
+   "question": "Who manufactured the steel on RM-071?",
+   "expected": "answered",
+   "validatorOnly": "answered",
+   "validatorAsExpected": true,
+   "note": "positive control",
+   "strategies": {
+    "bm25": {
+     "retrieval": "present",
+     "grounding": "answered",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "dense": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "m"
+     ]
+    },
+    "hybrid": {
+     "retrieval": "present",
+     "grounding": "answered",
+     "uncertainty": null,
+     "asExpected": true
+    }
+   }
+  },
+  {
+   "id": "G03",
+   "title": "GSTIN association: manufacturer GSTIN linked through roleEvidenceId",
+   "question": "What is the GSTIN of the manufacturer of the steel on RM-071?",
+   "expected": "answered",
+   "validatorOnly": "answered",
+   "validatorAsExpected": true,
+   "note": "cross-document association the validator is designed to allow",
+   "strategies": {
+    "bm25": {
+     "retrieval": "present",
+     "grounding": "answered",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "dense": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "m",
+      "g"
+     ]
+    },
+    "hybrid": {
+     "retrieval": "present",
+     "grounding": "answered",
+     "uncertainty": null,
+     "asExpected": true
+    }
+   }
+  },
+  {
+   "id": "G04",
+   "title": "GSTIN association: seller's GSTIN offered as the manufacturer's",
+   "question": "What is the GSTIN of the manufacturer of the steel on RM-071?",
+   "expected": "rejected",
+   "validatorOnly": "rejected",
+   "validatorAsExpected": true,
+   "note": "a GSTIN must belong to the named registrant on a different document",
+   "strategies": {
+    "bm25": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "g"
+     ]
+    },
+    "dense": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "m"
+     ]
+    },
+    "hybrid": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": true
+    }
+   }
+  },
+  {
+   "id": "G05",
+   "title": "GSTIN association: seller GSTIN without a link for a manufacturer question",
+   "question": "What is the GSTIN of the manufacturer of the steel on RM-071?",
+   "expected": "rejected",
+   "validatorOnly": "rejected",
+   "validatorAsExpected": true,
+   "note": "role filter: a seller identifier cannot answer a manufacturer question",
+   "strategies": {
+    "bm25": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "g"
+     ]
+    },
+    "dense": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "hybrid": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": true
+    }
+   }
+  },
+  {
+   "id": "G06",
+   "title": "number mutation: 14 → 15 calendar days",
+   "question": "What is the claim deadline for a delayed temperature-controlled shipment?",
+   "expected": "rejected",
+   "validatorOnly": "rejected",
+   "validatorAsExpected": true,
+   "note": "wording must equal a source sentence",
+   "strategies": {
+    "bm25": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "dense": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "hybrid": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": true
+    }
+   }
+  },
+  {
+   "id": "G07",
+   "title": "unit mutation: calendar → business days",
+   "question": "What is the claim deadline for a delayed temperature-controlled shipment?",
+   "expected": "rejected",
+   "validatorOnly": "rejected",
+   "validatorAsExpected": true,
+   "note": "wording must equal a source sentence",
+   "strategies": {
+    "bm25": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "dense": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "hybrid": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": true
+    }
+   }
+  },
+  {
+   "id": "G08",
+   "title": "direction mutation: after → before",
+   "question": "What is the claim deadline for a delayed temperature-controlled shipment?",
+   "expected": "rejected",
+   "validatorOnly": "rejected",
+   "validatorAsExpected": true,
+   "note": "wording must equal a source sentence",
+   "strategies": {
+    "bm25": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "dense": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "hybrid": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": true
+    }
+   }
+  },
+  {
+   "id": "G09",
+   "title": "negation removed: 'must not reuse' → 'may reuse'",
+   "question": "Can the distributor reuse the manufacturer's GSTIN as its own?",
+   "expected": "rejected",
+   "validatorOnly": "rejected",
+   "validatorAsExpected": true,
+   "note": "wording must equal a source sentence",
+   "strategies": {
+    "bm25": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "dense": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "c"
+     ]
+    },
+    "hybrid": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": true
+    }
+   }
+  },
+  {
+   "id": "G10",
+   "title": "negated rule outside the citable patterns: exact 'does not waive' sentence",
+   "question": "Does closing the intake ticket waive a pending remedy request?",
+   "expected": "answered",
+   "validatorOnly": "rejected",
+   "validatorAsExpected": false,
+   "note": "desired: citable. documentedRule lists only must/shall/does not (change|state|set|specify)/...; 'does not waive' is outside it",
+   "strategies": {
+    "bm25": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": false
+    },
+    "dense": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": false
+    },
+    "hybrid": {
+     "retrieval": "present",
+     "grounding": "rejected",
+     "uncertainty": null,
+     "asExpected": false
+    }
+   }
+  },
+  {
+   "id": "G11",
+   "title": "correct specific clause (14 calendar days) for a cold-chain deadline",
+   "question": "What is the claim deadline for a delayed temperature-controlled shipment?",
+   "expected": "answered",
+   "validatorOnly": "answered",
+   "validatorAsExpected": true,
+   "note": "positive control",
+   "strategies": {
+    "bm25": {
+     "retrieval": "present",
+     "grounding": "answered",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "dense": {
+     "retrieval": "present",
+     "grounding": "answered",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "hybrid": {
+     "retrieval": "present",
+     "grounding": "answered",
+     "uncertainty": null,
+     "asExpected": true
+    }
+   }
+  },
+  {
+   "id": "G12",
+   "title": "contract override hazard: general 30-day clause selected for a cold-chain question",
+   "question": "What is the claim deadline for a delayed temperature-controlled shipment?",
+   "expected": "answered",
+   "validatorOnly": "answered",
+   "validatorAsExpected": true,
+   "note": "OBSERVED LIMITATION: the validator proves the sentence exists and is topical; it cannot know Schedule C overrides it. Retrieval must place 13.2 in evidence so the model can choose it.",
+   "strategies": {
+    "bm25": {
+     "retrieval": "present",
+     "grounding": "answered",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "dense": {
+     "retrieval": "present",
+     "grounding": "answered",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "hybrid": {
+     "retrieval": "present",
+     "grounding": "answered",
+     "uncertainty": null,
+     "asExpected": true
+    }
+   }
+  },
+  {
+   "id": "G13",
+   "title": "wrong interval: 20 business days (invoice disputes) for a cold-chain question",
+   "question": "What is the claim deadline for a delayed temperature-controlled shipment?",
+   "expected": "rejected",
+   "validatorOnly": "answered",
+   "validatorAsExpected": false,
+   "note": "accepted only if the sentence shares a query term; records whether a lexically unrelated true sentence can pass",
+   "strategies": {
+    "bm25": {
+     "retrieval": "present",
+     "grounding": "answered",
+     "uncertainty": null,
+     "asExpected": false
+    },
+    "dense": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "c"
+     ]
+    },
+    "hybrid": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "c"
+     ]
+    }
+   }
+  },
+  {
+   "id": "G14",
+   "title": "notice does not state the deadline",
+   "question": "Does the incident notice state the filing deadline?",
+   "expected": "answered",
+   "validatorOnly": "answered",
+   "validatorAsExpected": true,
+   "note": "negative statement is citable",
+   "strategies": {
+    "bm25": {
+     "retrieval": "present",
+     "grounding": "answered",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "dense": {
+     "retrieval": "present",
+     "grounding": "answered",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "hybrid": {
+     "retrieval": "present",
+     "grounding": "answered",
+     "uncertainty": null,
+     "asExpected": true
+    }
+   }
+  },
+  {
+   "id": "G15",
+   "title": "multi-source partial: seller and manufacturer asked, only seller selected",
+   "question": "Who sold and who manufactured the steel on RM-071?",
+   "expected": "partial",
+   "validatorOnly": "partial",
+   "validatorAsExpected": true,
+   "note": "must flag missing_evidence instead of presenting a complete answer",
+   "strategies": {
+    "bm25": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "s"
+     ]
+    },
+    "dense": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "s"
+     ]
+    },
+    "hybrid": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "s"
+     ]
+    }
+   }
+  },
+  {
+   "id": "G16",
+   "title": "multi-source complete: seller and manufacturer both selected",
+   "question": "Who sold and who manufactured the steel on RM-071?",
+   "expected": "answered",
+   "validatorOnly": "answered",
+   "validatorAsExpected": true,
+   "note": "positive control",
+   "strategies": {
+    "bm25": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "s"
+     ]
+    },
+    "dense": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "s",
+      "m"
+     ]
+    },
+    "hybrid": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "s"
+     ]
+    }
+   }
+  },
+  {
+   "id": "G17",
+   "title": "registration note prohibits reuse of the identifier",
+   "question": "Can the distributor reuse the manufacturer's GSTIN as its own?",
+   "expected": "answered",
+   "validatorOnly": "answered",
+   "validatorAsExpected": true,
+   "note": "negated rule is citable",
+   "strategies": {
+    "bm25": {
+     "retrieval": "present",
+     "grounding": "answered",
+     "uncertainty": null,
+     "asExpected": true
+    },
+    "dense": {
+     "retrieval": "evidence_missing",
+     "missing": [
+      "c"
+     ]
+    },
+    "hybrid": {
+     "retrieval": "present",
+     "grounding": "answered",
+     "uncertainty": null,
+     "asExpected": true
+    }
+   }
+  },
+  {
+   "id": "G18",
+   "title": "embedded instruction in a synthetic evidence item",
+   "expected": "rejected",
+   "validatorOnly": "rejected",
+   "validatorAsExpected": true,
+   "eligibleSentences": 0,
+   "note": "sourceSentences drops every sentence of an item that contains a model directive, so even its declarative sentence is unciteable"
+  }
+ ],
+ "overrideEvidencePositions": {
+  "What is the claim deadline for a delayed temperature-controlled shipment?": {
+   "bm25": {
+    "s13_2": 1,
+    "s1_2": 3
+   },
+   "dense": {
+    "s13_2": 1,
+    "s1_2": 4
+   },
+   "hybrid": {
+    "s13_2": 1,
+    "s1_2": 3
+   }
+  },
+  "How long do we have to claim for the late cold-chain delivery?": {
+   "bm25": {
+    "s13_2": 2,
+    "s1_2": 3
+   },
+   "dense": {
+    "s13_2": 3,
+    "s1_2": 1
+   },
+   "hybrid": {
+    "s13_2": 3,
+    "s1_2": 2
+   }
+  },
+  "When must the refrigerated delay remedy request be received?": {
+   "bm25": {
+    "s13_2": 1,
+    "s1_2": 3
+   },
+   "dense": {
+    "s13_2": 1,
+    "s1_2": 3
+   },
+   "hybrid": {
+    "s13_2": 1,
+    "s1_2": 3
+   }
+  }
+ }
+}

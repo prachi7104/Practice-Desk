@@ -63,7 +63,7 @@ describe("from upload to Ready", () => {
     expect(everything.pages.map((page: { content: { lines: { text: string }[] } }) => page.content.lines[0]!.text)).toEqual([word, "Second page", "Third page"]);
     expect(everything.extraction).toMatchObject({ version: 1, type: "other" });
     const image = await as.client.http(`/api/documents/${id}/pages/2/image`);
-    expect([image.status, image.headers.get("content-type"), image.headers.get("cache-control")]).toEqual([200, "image/jpeg", "private, max-age=300"]);
+    expect([image.status, image.headers.get("content-type"), image.headers.get("cache-control")]).toEqual([200, "image/jpeg", "private, no-store"]);
     expect((await as.client.http(`/api/documents/${id}/pages/4/image`)).status).toBe(404);
     const found = await as.accountant.db.from("chunks").select("document_id, page_no").textSearch("search", word.split(" ")[1]!.split("-")[0]!);
     expect(found.data).toEqual([{ document_id: id, page_no: 1 }]);

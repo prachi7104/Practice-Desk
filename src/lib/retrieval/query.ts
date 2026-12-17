@@ -1,5 +1,5 @@
 // These are general accounting and contract terms. Keep precise identifiers intact for exact matching.
-const vocabulary = [
+export const vocabulary = [
   ["supplier", "seller", "vendor", "supplied", "provides", "distributor"],
   ["footwear", "shoes", "boots"],
   ["timber", "lumber", "wood"],
@@ -12,7 +12,7 @@ const vocabulary = [
   ["give notice", "notify", "report", "submit", "lodge", "file"],
   ["prevails", "override", "supersedes", "governs", "governing"],
 ];
-const stop = new Set("a an are as at be by can could did do does for from had has have how i in is it its me of on or our please say should show tell than that the their them there these they this to us was were what when where which who whose will with would you your".split(" "));
+export const stop = new Set("a an are as at be by can could did do does for from had has have how i in is it its me of on or our please say should show tell than that the their them there these they this to us was were what when where which who whose will with would you your".split(" "));
 
 export function normalizeQuestion(question: string) {
   return question.normalize("NFC").toLowerCase().trim().replace(/\s+/gu, " ");

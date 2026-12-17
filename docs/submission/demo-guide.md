@@ -83,30 +83,55 @@ The **service notice** records the late delivery but does not set or change the 
 the agreement. That is why the answer comes from the agreement and not the notice. Choosing only the notice in
 the scope list gives no agreement citation.
 
-## D. Recovery and concurrency (2 min)
+## D. Recovery and concurrency (3 min)
 
-Use Rao & Menon's owner in **Document Intake**, and Shah Ledger's owner in a second browser or private window.
+Sign in as Rao & Menon's owner and stay in **Document Intake** for the whole sequence. Use one browser window per
+client: switching client in the same tab cancels uploads that have not finished, by design. If you also show
+Juniper and Meridian, use a separate signed-in session for each (for example the accountant for Juniper in one
+browser, the owner on Meridian in a private window), and Shah Ledger's owner in a third.
 
-1. **Upload while querying.** Upload `03_safety_footwear_invoice.pdf` or any fixture not yet in Document Intake.
-   While it shows Processing, ask a question in Ask AI. The answer comes from the Ready documents and says how
-   many are still processing. Once the upload is Ready, ask again: the new document appears in the evidence.
-2. **Another practice is unaffected.** While Rao & Menon's upload processes, ask Cedar's question as Shah
-   Ledger's owner. It is answered at once. Processing runs at most one job per practice, so one practice's batch
-   cannot hold up another's.
-3. **Identical bytes.** Upload the same file again, even under another name: "Already here as "…". Nothing was
-   added." No second row, and no duplicate in search results.
-4. **Damaged file.** Upload `04_OCR_And_Recovery/corrupted_invoice_expected_failure.pdf` to **Document Intake**:
-   it fails with "This PDF is damaged and can't be opened. Upload a fresh copy." The other documents stay Ready
-   and searchable. Owners, admins and assigned accountants see **Retry**; client users do not.
+1. **Upload a selectable-text invoice.** Upload `04_OCR_And_Recovery/01_text_invoice.pdf` and wait for **Ready**.
+   Digital PDFs need no model call and are usually ready within seconds.
+2. **Ask about it.** In Ask AI: "Who is the seller on invoice JT-2026-014?" The answer names the seller and cites
+   the page. Name the role you mean (seller, buyer, manufacturer): a name is only given for a role the question asks about.
+3. **Upload a different, slower document.** Upload `04_OCR_And_Recovery/03_scanned_invoice.png`. A scan needs a
+   model call, so it stays in **Processing** for longer.
+4. **Ask while it processes.** Ask step 2's question again. It is answered from the Ready invoice, and the answer
+   says one document is still processing. That answer is not saved for reuse, because the set of documents is
+   about to change.
+5. **Ask about the new document once it is Ready.** "Who is the seller on invoice QP-2026-031?" The scan is now in the
+   evidence and is cited.
+6. **Identical bytes.** Upload `01_text_invoice.pdf` again, even under another name: "Already here as "…".
+   Nothing was added." No second row, and no duplicate in search results.
+7. **Damaged file.** Upload `04_OCR_And_Recovery/corrupted_invoice_expected_failure.pdf`: it fails with "This
+   PDF is damaged and can't be opened. Upload a fresh copy." The other documents stay Ready and searchable.
+   Owners, admins and assigned accountants see **Retry**; client users do not.
 
-Upload the damaged file to Document Intake, not to Juniper, Meridian or Cedar. Answers are reused only while
-every document in scope is Ready, so a failed file in a demo client would stop F's answer reuse there (retrieval
-reuse still works). If a question is asked at the very moment a document in the same client changes state, the
-app asks you to ask again. That safeguard stops an answer being saved against an outdated set of documents.
+**Timing varies.** Processing time depends on the queue, the free model quota and the provider's response time.
+If the model is busy or its daily quota is spent, a scan waits (Processing) and is picked up later without using
+up an attempt; chat then shows ranked evidence and says the model is unavailable. If a question is asked at the
+very moment a document in the same client changes state, the app asks you to ask again, so an answer is never
+saved against an outdated set of documents.
 
-These steps were run together on a disposable local copy with the same code, replayed OCR and a stub model
-([Phase 6 report](../reports/phase-6-submission-preparation.md#focused-concurrency-test)). They have not been
-run in this combination on production.
+**Another practice is unaffected.** While a Rao & Menon upload processes, ask Cedar's question (C) as Shah
+Ledger's owner in the other session. Processing runs at most one job per practice, so one practice's batch cannot
+hold up another's.
+
+**Interrupted work.** A worker that runs out of time keeps the pages it has saved, and the next run reads only
+what is left; a temporary failure is retried without repeating or duplicating anything. This is not something to
+show live; it is covered by the integration tests
+[`tests/integration/jobs.test.ts` lines 105–153](../../tests/integration/jobs.test.ts#L105-L153), which run in CI.
+
+Keep the damaged file in Document Intake, not in Juniper, Meridian or Cedar. Answers are reused only while every
+document in scope is Ready, so a failed file in a demo client would stop F's answer reuse there (retrieval reuse
+still works).
+
+An earlier version of this sequence (an upload while querying, a second practice, a duplicate and a damaged file)
+was run on a disposable local copy with the same code, replayed OCR and a stub model: 8 of 10 assertions held,
+and both failures were designed safeguards, explained in the
+[Phase 6 report](../reports/phase-6-submission-preparation.md#focused-concurrency-test). The sequence above was
+checked locally in the same way during the final remediation
+([report](../reports/final-remediation.md#demo-sequence)). Neither has been run on production.
 
 ## E. Isolation (1 min)
 

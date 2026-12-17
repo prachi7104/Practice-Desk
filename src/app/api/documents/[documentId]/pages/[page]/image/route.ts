@@ -15,7 +15,8 @@ export const GET = route<{ documentId: string; page: string }>(async (request, p
   const image = await drawPage(userId, documentId, Number(params.page));
   if (!(await current())) throw notFound();
   return new Response(new Uint8Array(image), {
-    // Kept for a few minutes by this person's browser only, so moving between fields does not draw it again.
-    headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=300", Vary: "Cookie" },
+    // Never stored: a later visit asks again, so lost access or a newer reading is checked before anything is shown.
+    // This cannot remove an image a browser already displayed or saved.
+    headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, no-store", Vary: "Cookie" },
   });
 });

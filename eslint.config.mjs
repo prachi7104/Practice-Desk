@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // A record of an offline experiment, run with its own tools; not part of the app.
+    "evaluation/retrieval-experiment/**",
   ]),
 ]);
 

@@ -11,7 +11,7 @@ const stateMessage = {
   incomplete: "The available documents do not establish an answer. Some files are still processing or failed.",
   unavailable: "Generated answering is temporarily unavailable.",
   partial: "The documents support part of the answer.",
-  conflict: "The sources give different rules or values.",
+  conflict: "These sources disagree. Both are shown; neither is treated as the answer.",
   answered: null,
 };
 

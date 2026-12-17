@@ -9,14 +9,25 @@ The reasoning behind each choice is in the [approved design](../docs/plans/2026-
 flowchart LR
   B[Browser] -->|sign up, sign in| A[Supabase Auth]
   B -->|pages and JSON, session cookie| N[Next.js on Vercel, Mumbai]
-  N -->|reads, as the signed-in user| P[(Postgres with row-level security)]
-  N -->|writes, server key, functions only| P
+  subgraph P[Postgres with row-level security]
+    subgraph F[Firm boundary: every row carries firm_id]
+      subgraph W[Client workspace boundary: documents, readings, answers]
+        R[Pages, passages and facts of a new reading, hidden] -->|publish_document, one transaction| I[Published generation: searchable, index_version + 1]
+      end
+    end
+  end
+  N -->|reads as the signed-in user: own firm, assigned workspaces only| I
+  N -->|worker writes with a lease token, server key, functions only| R
   B -->|one-time signed upload| S[Private file storage]
   N -->|verify, copy, 60-second links| S
   C[Database scheduler] -->|every minute when work is due, signed| N
   N -->|pictures of scanned pages, server key| G[Gemini, free tier]
-  N -->|a question and at most 8 numbered passages| G
+  N -->|a question and at most 8 numbered passages from one workspace| G
 ```
+
+Search reads only the published generation of Ready documents in one workspace. A reading becomes searchable
+in the same transaction that publishes it, and that transaction moves the workspace's `index_version`, which
+retires cached answers.
 
 One app and one database project. A person's browser holds only a public key, so the database must
 be safe even if that key is used directly. That single fact drives most of this design.
@@ -137,7 +148,12 @@ Planning assumptions: 1,000 firms, 5,000 accountants with 2,000 active a day, 20
   passages each, under 200 ms for a fixture workspace) and always exact, with nothing to rebuild on publish. It
   grows with the workspace. At a few thousand documents per workspace, keep per-generation term statistics
   updated on publish, or move to a search index such as `pg_search`, and add embeddings for questions that share
-  no words with the answer. 40,000 questions a day on the free model is far over its quota; repeated questions
+  no words with the answer. An offline [retrieval experiment](../evaluation/retrieval-experiment/README.md)
+  measured this on a 55-question set: evidence was complete for 40 questions with BM25 (72.7%), 41 with dense
+  retrieval alone (74.5%) and 46 with a BM25 + dense hybrid (83.6%, +10.9 points), at a warm p50 of 190 ms against
+  55 ms for BM25 on a laptop, plus a model runtime in the request path. BM25 stays; dense-only is rejected;
+  hybrid, behind a BM25 fallback, is the measured next step. Because those results informed the later grounding
+  checks, the set is a regression set from here on, not an unseen holdout. 40,000 questions a day on the free model is far over its quota; repeated questions
   are served from the cache.
 
 ### Measured here, estimated beyond
@@ -153,7 +169,8 @@ The estimates are arithmetic from these assumptions, not load tests.
 
 ### Capacity plan
 
-1. **Model quota first.** About 38,000 calls a day is roughly 75 times the free Flash-Lite allowance. Move to a
+1. **Model quota first.** About 38,000 calls a day is roughly 127 times this release's own cap of 300 calls a day
+   (`model_calls_per_day`), or about 75 times the provider's free Flash-Lite allowance of 500. Move to a
    paid tier and keep counting calls in the database so the same per-firm and per-document caps hold.
 2. **Separate document workers.** Run the existing worker code as its own service that pulls from the same
    queue. Raise the job limits to the worker count, keeping one per firm by default and allowing a larger
@@ -212,7 +229,9 @@ therefore delays only that firm. A busy firm still waits for its own turn, which
   [limits](../LLD/README.md#limits).
 - Signing out ends the session in this app at once. A copied access token still works against the read-only
   Data API until it expires, up to an hour later. Losing a role or assignment applies to it immediately.
-- Filled-in form fields are not read. Those pages fail and say why.
+- PDF forms are read as text: the visible text and the values of text and choice fields. Ticked boxes, radio
+  buttons and note annotations are read only as pictures by the model, and fields are not kept as named
+  form fields.
 - Model readings of handwriting vary between calls. They are flagged for review, never trusted silently.
 - Answer checks are deterministic rules over a limited set of sentence shapes, not proof that a source answers
   the question. Search matches words, not meaning.

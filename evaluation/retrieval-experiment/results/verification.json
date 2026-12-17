@@ -1,0 +1,160 @@
+{
+ "failures": [],
+ "checks": {
+  "held-out hash matches freeze.json": {
+   "ok": true,
+   "detail": "9930ec4a044d28412733be04a3f09e5130ac02c3f01f24735dbc3b6506ea9398"
+  },
+  "raw-results recorded the frozen hash": {
+   "ok": true,
+   "detail": "9930ec4a044d28412733be04a3f09e5130ac02c3f01f24735dbc3b6506ea9398"
+  },
+  "development and held-out are disjoint": {
+   "ok": true,
+   "detail": []
+  },
+  "no information need is split across development and held-out": {
+   "ok": true,
+   "detail": []
+  },
+  "tuning.json references no held-out question id": {
+   "ok": true,
+   "detail": []
+  },
+  "tuning used only development questions": {
+   "ok": true,
+   "detail": []
+  },
+  "no duplicated (question, strategy) rows": {
+   "ok": true,
+   "detail": []
+  },
+  "every strategy has every question": {
+   "ok": true,
+   "detail": "828 rows = 9 \u00d7 92"
+  },
+  "CSV row count equals raw rows": {
+   "ok": true,
+   "detail": "828 vs 828"
+  },
+  "CSV has no duplicated rows": {
+   "ok": true,
+   "detail": ""
+  },
+  "held-out denominators": {
+   "ok": true,
+   "detail": {
+    "questions": 61,
+    "answerable": 55,
+    "unsupported": 6
+   }
+  },
+  "held-out: every whole-set metric uses n=55": {
+   "ok": true,
+   "detail": []
+  },
+  "development: every whole-set metric uses n=17": {
+   "ok": true,
+   "detail": []
+  },
+  "known: every whole-set metric uses n=11": {
+   "ok": true,
+   "detail": []
+  },
+  "bootstrap n matches held-out answerable": {
+   "ok": true,
+   "detail": ""
+  },
+  "benchmark rows retrieved only authorised, eligible units": {
+   "ok": true,
+   "detail": "0 out-of-scope items, e.g. []"
+  },
+  "scopeChecked": {
+   "items": 32901
+  },
+  "security gate PASS": {
+   "ok": true,
+   "detail": "PASS"
+  },
+  "security positive controls are retrievable when unscoped": {
+   "ok": true,
+   "detail": ""
+  },
+  "correctnessGate": {
+   "dense": {
+    "losses": [
+     [
+      "I05",
+      [
+       "identifier"
+      ]
+     ],
+     [
+      "I09",
+      [
+       "identifier"
+      ]
+     ],
+     [
+      "X02",
+      [
+       "role",
+       "multi-document"
+      ]
+     ],
+     [
+      "X09",
+      [
+       "multi-document"
+      ]
+     ]
+    ],
+    "verdict": "FAIL"
+   },
+   "hybrid": {
+    "losses": [],
+    "verdict": "PASS"
+   },
+   "dense:bge-small": {
+    "losses": [
+     [
+      "I05",
+      [
+       "identifier"
+      ]
+     ],
+     [
+      "I09",
+      [
+       "identifier"
+      ]
+     ],
+     [
+      "X02",
+      [
+       "role",
+       "multi-document"
+      ]
+     ]
+    ],
+    "verdict": "FAIL"
+   },
+   "hybrid:bge-small": {
+    "losses": [],
+    "verdict": "PASS"
+   },
+   "hybrid:k60-d32": {
+    "losses": [],
+    "verdict": "PASS"
+   },
+   "hybrid:+guard": {
+    "losses": [],
+    "verdict": "PASS"
+   }
+  },
+  "report numbers match aggregates": {
+   "ok": true,
+   "detail": []
+  }
+ }
+}

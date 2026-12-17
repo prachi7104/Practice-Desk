@@ -5,8 +5,8 @@ The same code as production, run locally. Scans and photos use model answers sav
 | File | Outcome | Type | Fields | Rows | Rows add up | Cells | Text | Handwriting | Warnings | False alarms | Pictures | Turn | Calls | Seconds |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 01_steel_tax_invoice.pdf | yes | yes | 10/10 (100.0%) | 30/30 (100.0%) | yes | 8/8 (100.0%) | – | – | – | 0 | – | – | 0 | 0.3 |
-| 02_timber_handwritten_scan.pdf | yes | yes | 9/9 (100.0%) | 24/24 (100.0%) | yes | 168/168 (100.0%) | 6/6 (100.0%) | 1/1 (100.0%) | 2/2 (100.0%) | 0 | yes | – | 2 | 1.9 |
-| 03_safety_footwear_invoice.pdf | yes | yes | 8/8 (100.0%) | 14/14 (100.0%) | yes | 5/5 (100.0%) | – | – | – | 0 | – | – | 0 | 0.1 |
+| 02_timber_handwritten_scan.pdf | yes | yes | 9/9 (100.0%) | 24/24 (100.0%) | yes | 168/168 (100.0%) | 6/6 (100.0%) | 1/1 (100.0%) | 2/2 (100.0%) | 0 | yes | – | 2 | 1.0 |
+| 03_safety_footwear_invoice.pdf | yes | yes | 8/8 (100.0%) | 14/14 (100.0%) | yes | 5/5 (100.0%) | – | – | – | 0 | – | – | 0 | 0.0 |
 | 01_steel_distributor_invoice.pdf | yes | yes | 8/8 (100.0%) | 27/27 (100.0%) | yes | 5/5 (100.0%) | – | – | – | 0 | – | – | 0 | 0.1 |
 | 02_credit_note_with_original_reference.pdf | yes | yes | 7/7 (100.0%) | 12/12 (100.0%) | yes | 5/5 (100.0%) | – | – | – | 0 | – | – | 0 | 0.0 |
 | 03_manufacturer_registration_scan.pdf | yes | yes | 3/3 (100.0%) | – | – | – | – | 1/1 (100.0%) | 1/1 (100.0%) | 0 | yes | – | 1 | 0.2 |
@@ -15,9 +15,9 @@ The same code as production, run locally. Scans and photos use model answers sav
 | 02_vendor_agreement_24_pages.pdf | yes | yes | – | – | – | – | 2/2 (100.0%) | – | – | 0 | – | – | 0 | 0.2 |
 | 03_mixed_packet_handwritten_receiving_log.pdf | yes | yes | – | – | – | 56/56 (100.0%) | 4/4 (100.0%) | 2/2 (100.0%) | 3/3 (100.0%) | 0 | yes | – | 1 | 0.3 |
 | 01_text_invoice.pdf | yes | yes | 6/6 (100.0%) | 3/3 (100.0%) | yes | 7/7 (100.0%) | – | – | – | 0 | – | – | 0 | 0.0 |
-| 03_scanned_invoice.png | yes | yes | 6/6 (100.0%) | 3/3 (100.0%) | yes | 12/12 (100.0%) | 5/5 (100.0%) | 2/2 (100.0%) | 3/3 (100.0%) | 0 | yes | – | 1 | 0.1 |
+| 03_scanned_invoice.png | yes | yes | 6/6 (100.0%) | 3/3 (100.0%) | yes | 12/12 (100.0%) | 5/5 (100.0%) | 2/2 (100.0%) | 3/3 (100.0%) | 0 | yes | – | 1 | 0.2 |
 | corrupted_invoice_expected_failure.pdf | yes | – | – | – | – | – | – | – | – | 0 | – | – | 0 | 0.0 |
-| timber_invoice_handwritten_page.png | yes | yes | 6/6 (100.0%) | 16/16 (100.0%) | yes | 112/112 (100.0%) | 6/6 (100.0%) | 0/1 (0.0%) | 2/2 (100.0%) | 0 | yes | – | 1 | 0.2 |
+| timber_invoice_handwritten_page.png | yes | yes | 6/6 (100.0%) | 16/16 (100.0%) | yes | 112/112 (100.0%) | 6/6 (100.0%) | 0/1 (0.0%) | 2/2 (100.0%) | 0 | yes | – | 1 | 0.1 |
 | timber_invoice_handwritten_rotated.jpg | yes | yes | 6/6 (100.0%) | 16/16 (100.0%) | yes | 112/112 (100.0%) | 6/6 (100.0%) | 1/1 (100.0%) | 2/2 (100.0%) | 0 | yes | yes | 1 | 0.2 |
 
 ## Totals
@@ -34,7 +34,7 @@ The same code as production, run locally. Scans and photos use model answers sav
 * Expected warnings shown: 14/14 (100.0%)
 * Review warnings with a code not expected for that file (possible false alarms): 0
 * Model calls: 7
-* Total processing time: 4.0 s
+* Total processing time: 3.0 s
 
 ## Differences
 

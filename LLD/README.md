@@ -221,11 +221,9 @@ stateDiagram-v2
 | What went wrong | Kind | Code |
 |---|---|---|
 | Damaged, locked, over 60 pages, no text, stored file changed | permanent | `pdf_damaged`, `pdf_encrypted`, `too_many_pages`, `no_text`, `source_changed` |
-| A page that is a scan, or whose pictures cover a quarter of it | permanent for now | `vision_not_available` |
-| Filled-in form fields, notes, or a font with no usable characters | permanent for now | `unread_content` |
 | A page with no readable text, or a picture the model could not read | permanent | `no_text`, `image_damaged` |
 | Output over a limit | permanent | `output_too_large`, `firm_output_full`, `app_output_full` |
-| Model key or model name refused, the provider refused a page, three failures in a row | permanent | `model_not_configured`, `model_refused`, `model_gave_up` |
+| No model key (a page that needs the model), key or model name refused, the provider refused a page, three failures in a row | permanent | `model_not_configured`, `model_refused`, `model_gave_up` |
 | Timeout, storage or database trouble, an unusable model answer, a bug | transient | `page_timeout`, `model_bad_response`, `incomplete_output`, `unexpected` and others |
 | Model busy, over a minute or daily limit, or the shared budget is used up | deferred, no attempt used | `model_busy`, `model_quota` |
 
@@ -342,8 +340,34 @@ source wording), `src/lib/chat` (workflow, database calls, types). SQL: migratio
   role. A manufacturer's GSTIN from another document needs a manufacturer fact and a registrant fact with the
   same printed name, both cited. One failed choice withholds the whole answer (`unavailable: "unverified"`).
   A party value marked for review makes the answer `partial`, which is shown but not cached.
+- **Compatibility** (`compatibility.ts`): a verified source must also fit the question, using general language
+  only (no names, amounts or expected answers):
+  - *Subject*: the question's subject words (after removing words that only say "deadline" or "rule") must appear
+    in the chosen sentence or its heading. A sentence that is not about the subject may only accompany an
+    on-topic sentence of the same clause, such as "This rule overrides…" after the rule.
+  - *Explicit override*: if another clause of the same document says it overrides, supersedes or amends this
+    clause's section, and that clause's own qualifiers (words the general clause lacks, such as "refrigerated")
+    are in the question, the general clause is refused. A question about the general case still gets it.
+  - *Answer type*: a "when / how long" question needs a time limit or date; an amount question needs an amount.
+    Yes/no questions are exempt.
+  - *Parties*: a name answers only a question that asks who, which party, or for a name, so a seller's name is
+    never the answer to a bank-account or revenue question.
+  - *Named identifiers*: "X's GSTIN" or "the GSTIN of X" needs an identifier whose party name contains X's
+    words (or is linked to X through a cited manufacturer fact).
+  - Negated statements ("does not waive", "is not") are citable; instructions ("do not …") are not.
+  Anything refused leaves the ranked evidence on screen and caches no answer. These are narrow checks over
+  sentence shapes, not an entailment engine: a question phrased with none of the source's subject words falls
+  back to the earlier word-overlap check, and a relationship the documents do not state is never inferred.
+- <a id="conflicting-sources"></a>**Conflicting sources**: two eligible sentences in different evidence items are
+  comparable when they are identical apart from their numbers (so the same subject, qualifiers, trigger,
+  direction and unit) and sit under the same heading. If neither states precedence or amendment, and no clause
+  says it overrides one of them, the result is `conflict`: both sentences are shown with their citations, and
+  the interface says the sources disagree without choosing one. A general rule with a qualified exception, a
+  different unit or heading, a stated amendment, and several GSTINs under one name are not conflicts. A conflict
+  is cacheable like any verified answer. Differently worded disagreements are not recognised; they stay visible
+  as evidence.
 - **Cache key**: SHA-256 of firm, workspace, document or none, normalised question and `RETRIEVAL_VERSION`
-  (`bm25-2`). The answer key adds the model and `ANSWER_VERSION` (`source-bound-3`). Each entry stores its
+  (`bm25-3`). The answer key adds the model and `ANSWER_VERSION` (`source-bound-4`; older cached answers are withheld). Each entry stores its
   snapshot: `index_version` and an MD5 of every visible document's id, status and generation. A lookup, a
   retrieval and a save each compare it with the current one. Evidence is reused even after a model failure;
   an answer only when validated, complete and every document is Ready.
@@ -365,7 +389,7 @@ source wording), `src/lib/chat` (workflow, database calls, types). SQL: migratio
   and the page of rows are all in the address (`?page=&line=&at=x,y,w,h&approx=1&rows=`), so a citation is a link.
   The highlight is an SVG rectangle over the page image, dashed when the place is approximate.
 - `/api/documents/:id/pages/:page/image` draws one page on request, turned upright, at most 1,600 px, as JPEG.
-  Nothing is stored. Cached privately for five minutes.
+  Nothing is stored, on the server or in the browser (`private, no-store`), so each view is authorised again.
 - `/api/documents/:id/export` streams `{ document, extraction, pages }` one page at a time, with `documentId` added
   to every source. 409 until the document is Ready. If a newer reading is published during the download, the
   download stops rather than mix two readings.
@@ -411,7 +435,7 @@ source wording), `src/lib/chat` (workflow, database calls, types). SQL: migratio
 
 `POST /api/workspaces/:workspaceId/chat` takes `{ "question": string ≤ 500, "documentId"?: uuid }` and returns
 201 `{ "message": { id, question, documentId, createdAt, result } }`. `result` has `status` (`answered`,
-`partial`, `not_found`, `incomplete` or `unavailable`; `conflict` is reserved and not yet set), `answer` (rendered claims, each with its
+`partial`, `conflict`, `not_found`, `incomplete` or `unavailable`; see [Conflicting sources](#conflicting-sources)), `answer` (rendered claims, each with its
 citations), up to 8 `evidence` items, `unavailable` (why no answer: `timeout`, `rate_limit`, `quota`, `busy`,
 `provider`, `invalid_response`, `unverified`), `retrieval` and `generation` (`fresh`, `reused` or `skipped`), the
 `ready`, `processing` and `failed` counts, and `elapsedMs`. 409 `index_changed` means ask again. `GET` returns

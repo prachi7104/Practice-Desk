@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUp, X } from "lucide-react";
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { summarizeDocuments } from "@/lib/documents/summary";
 import type { DocumentView } from "@/lib/documents/view";
@@ -33,7 +33,9 @@ export function DocumentManager({ workspaceId, workspaceName, canRetry, initial 
   const transfers = useRef(new Map<string, AbortController>());
 
   useEffect(() => {
-    const controller = (session.current = new AbortController());
+    // An upload chosen the moment the page became interactive may already have opened the session; keep it.
+    const open = session.current && !session.current.signal.aborted ? session.current : null;
+    const controller = (session.current = open ?? new AbortController());
     const running = transfers.current;
     const watcher = (feed.current = watchDocuments({
       load: async (signal) => (await api<{ documents: DocumentView[] }>(`/api/workspaces/${workspaceId}/documents`, "GET", undefined, signal)).documents,
@@ -60,8 +62,9 @@ export function DocumentManager({ workspaceId, workspaceName, canRetry, initial 
   }, [workspaceId]);
 
   async function add(files: File[]) {
-    const scope = session.current?.signal;
-    if (!scope || scope.aborted) return;
+    // Never drop a selection made before the effect below has run: open the session here instead.
+    const scope = (session.current ??= new AbortController()).signal;
+    if (scope.aborted) return;
     setError(null);
     if (files.length > MAX_BATCH) return setError(`Choose up to ${MAX_BATCH} files at a time.`);
     const batch = files.map((file) => {
@@ -163,9 +166,13 @@ export function DocumentManager({ workspaceId, workspaceName, canRetry, initial 
   );
 }
 
+const noSubscription = () => () => {};
+
 function UploadDropzone({ workspaceName, add }: { workspaceName: string; add: (files: File[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  // The server-rendered page cannot upload until its script has loaded, so say so instead of looking ready.
+  const interactive = useSyncExternalStore(noSubscription, () => true, () => false);
 
   function acceptDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
@@ -193,7 +200,9 @@ function UploadDropzone({ workspaceName, add }: { workspaceName: string; add: (f
       </span>
       <div className="min-w-0 flex-1 space-y-1">
         <h2 id="upload-heading" className="font-display text-base font-bold sm:text-lg">Drop documents here</h2>
-        <p id="files-help" className="text-xs text-[var(--pd-muted)] sm:text-sm">PDF, PNG or JPEG · Up to 10 MB and 60 pages per file · {MAX_BATCH} at a time</p>
+        <p id="files-help" className="text-xs text-[var(--pd-muted)] sm:text-sm">
+          {interactive ? `PDF, PNG or JPEG · Up to 10 MB and 60 pages per file · ${MAX_BATCH} at a time` : "Getting uploads ready…"}
+        </p>
         <p className="text-xs text-[var(--pd-muted)]">Use shareable or synthetic documents only.</p>
       </div>
       <input
@@ -201,7 +210,8 @@ function UploadDropzone({ workspaceName, add }: { workspaceName: string; add: (f
         aria-label={`Add documents to ${workspaceName}`} aria-describedby="files-help" hidden
         onChange={(event) => { const files = [...(event.target.files ?? [])]; event.target.value = ""; if (files.length) add(files); }}
       />
-      <Button size="lg" className="min-h-10 px-4 max-[390px]:w-full" onClick={() => input.current?.click()}>Browse files</Button>
+      <Button size="lg" className="min-h-10 px-4 max-[390px]:w-full" disabled={!interactive} aria-busy={!interactive}
+        onClick={() => input.current?.click()}>Browse files</Button>
     </div>
   );
 }

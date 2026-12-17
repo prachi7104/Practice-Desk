@@ -1,0 +1,332 @@
+{
+ "environment": {
+  "platform": "Windows_NT 10.0.26300",
+  "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
+  "logicalCpus": 12,
+  "totalMemoryBytes": 8301043712,
+  "node": "v24.11.0",
+  "database": "PostgreSQL 17 on loopback (127.0.0.1:54399)",
+  "reps": 3,
+  "queries": 61,
+  "note": "Local CPU measurements. No network hop to Supabase, no serverless cold start, no GPU."
+ },
+ "coldStart": {
+  "bge-small": {
+   "spawnToReadyMs": 35422.2,
+   "modelLoadMs": 746.5207999921404,
+   "rssAfterLoadBytes": 565944320,
+   "firstQueryModelMs": 58.036500005982816,
+   "firstQueryRoundTripMs": 61.1,
+   "warmQueryModelMs": {
+    "n": 20,
+    "mean": 38.62,
+    "p50": 37.62,
+    "p95": 47.12,
+    "max": 58.91
+   },
+   "peakRssBytes": 567775232
+  },
+  "bge-base": {
+   "spawnToReadyMs": 32566.2,
+   "modelLoadMs": 517.5989999552257,
+   "rssAfterLoadBytes": 722669568,
+   "firstQueryModelMs": 101.14189999876544,
+   "firstQueryRoundTripMs": 104.8,
+   "warmQueryModelMs": {
+    "n": 20,
+    "mean": 77.36,
+    "p50": 76.88,
+    "p95": 97.35,
+    "max": 99.06
+   },
+   "peakRssBytes": 722698240
+  }
+ },
+ "warmLatencyMs": {
+  "bm25": {
+   "snapshot": {
+    "n": 183,
+    "mean": 2.9,
+    "p50": 2.68,
+    "p95": 4.74,
+    "max": 7.77
+   },
+   "bm25Rpc": {
+    "n": 183,
+    "mean": 56.11,
+    "p50": 51.91,
+    "p95": 86.18,
+    "max": 142.52
+   },
+   "assembly": {
+    "n": 183,
+    "mean": 0.26,
+    "p50": 0.22,
+    "p95": 0.47,
+    "max": 1.61
+   },
+   "endToEnd": {
+    "n": 183,
+    "mean": 59.27,
+    "p50": 54.97,
+    "p95": 91.52,
+    "max": 146.69
+   }
+  },
+  "dense": {
+   "snapshot": {
+    "n": 183,
+    "mean": 2.79,
+    "p50": 2.68,
+    "p95": 3.68,
+    "max": 5.47
+   },
+   "unitsFetch": {
+    "n": 183,
+    "mean": 66.95,
+    "p50": 61.21,
+    "p95": 99.26,
+    "max": 151.39
+   },
+   "queryEmbedRoundTrip": {
+    "n": 183,
+    "mean": 70.83,
+    "p50": 67.58,
+    "p95": 87.05,
+    "max": 279.5
+   },
+   "queryEmbedModel": {
+    "n": 183,
+    "mean": 69.68,
+    "p50": 66.44,
+    "p95": 86,
+    "max": 278.11
+   },
+   "denseRank": {
+    "n": 183,
+    "mean": 1.27,
+    "p50": 1.28,
+    "p95": 1.67,
+    "max": 2.62
+   },
+   "assembly": {
+    "n": 183,
+    "mean": 0.22,
+    "p50": 0.21,
+    "p95": 0.28,
+    "max": 0.41
+   },
+   "endToEnd": {
+    "n": 183,
+    "mean": 142.07,
+    "p50": 137.57,
+    "p95": 179.82,
+    "max": 322.85
+   }
+  },
+  "hybrid": {
+   "snapshot": {
+    "n": 183,
+    "mean": 3.28,
+    "p50": 2.77,
+    "p95": 4.98,
+    "max": 28.55
+   },
+   "bm25Rpc": {
+    "n": 183,
+    "mean": 49.66,
+    "p50": 45.07,
+    "p95": 72.15,
+    "max": 157.8
+   },
+   "unitsFetch": {
+    "n": 183,
+    "mean": 69.62,
+    "p50": 61.57,
+    "p95": 103.88,
+    "max": 232.45
+   },
+   "queryEmbedRoundTrip": {
+    "n": 183,
+    "mean": 78.65,
+    "p50": 70.86,
+    "p95": 134.4,
+    "max": 253.6
+   },
+   "queryEmbedModel": {
+    "n": 183,
+    "mean": 77.45,
+    "p50": 69.61,
+    "p95": 132.78,
+    "max": 251.95
+   },
+   "denseRank": {
+    "n": 183,
+    "mean": 1.67,
+    "p50": 1.59,
+    "p95": 2.69,
+    "max": 3.88
+   },
+   "fusion": {
+    "n": 183,
+    "mean": 0.11,
+    "p50": 0.09,
+    "p95": 0.22,
+    "max": 0.51
+   },
+   "assembly": {
+    "n": 183,
+    "mean": 0.24,
+    "p50": 0.22,
+    "p95": 0.44,
+    "max": 0.68
+   },
+   "endToEnd": {
+    "n": 183,
+    "mean": 203.25,
+    "p50": 189.78,
+    "p95": 283.18,
+    "max": 650.78
+   }
+  }
+ },
+ "throughput": {
+  "bm25@1": {
+   "queries": 122,
+   "seconds": 7.31,
+   "queriesPerSecond": 16.7,
+   "latencyMs": {
+    "n": 122,
+    "mean": 59.87,
+    "p50": 56.31,
+    "p95": 93.91,
+    "max": 133.95
+   }
+  },
+  "bm25@2": {
+   "queries": 122,
+   "seconds": 3.54,
+   "queriesPerSecond": 34.46,
+   "latencyMs": {
+    "n": 122,
+    "mean": 57.92,
+    "p50": 54.97,
+    "p95": 84.86,
+    "max": 143.75
+   }
+  },
+  "bm25@4": {
+   "queries": 122,
+   "seconds": 1.76,
+   "queriesPerSecond": 69.47,
+   "latencyMs": {
+    "n": 122,
+    "mean": 56.97,
+    "p50": 51.21,
+    "p95": 79.26,
+    "max": 137.34
+   }
+  },
+  "hybrid@1": {
+   "queries": 122,
+   "seconds": 23.27,
+   "queriesPerSecond": 5.24,
+   "latencyMs": {
+    "n": 122,
+    "mean": 190.71,
+    "p50": 184.01,
+    "p95": 247.83,
+    "max": 296.25
+   }
+  },
+  "hybrid@2": {
+   "queries": 122,
+   "seconds": 12.98,
+   "queriesPerSecond": 9.4,
+   "latencyMs": {
+    "n": 122,
+    "mean": 212.22,
+    "p50": 203.09,
+    "p95": 288.55,
+    "max": 397.94
+   }
+  },
+  "hybrid@4": {
+   "queries": 122,
+   "seconds": 10.01,
+   "queriesPerSecond": 12.19,
+   "latencyMs": {
+    "n": 122,
+    "mean": 324.36,
+    "p50": 318.72,
+    "p95": 411.29,
+    "max": 463.37
+   }
+  }
+ },
+ "memory": {
+  "embedder": {
+   "peakRss": 822267904,
+   "rss": 380469248
+  },
+  "nodeRssBytes": 105140224,
+  "nodeHeapUsedBytes": 29766224,
+  "vectorStoreInMemoryBytes": 4494336,
+  "note": "Python embedding process peak RSS is the dominant cost; Node RSS includes vitest and the loaded store."
+ },
+ "storage": {
+  "vectors": [
+   {
+    "model": "bge-small",
+    "dimensions": 384,
+    "vectors": 1463,
+    "float32Bytes": 2247168,
+    "bytesPerVector": 1536,
+    "modelWeightBytes": 133466304
+   },
+   {
+    "model": "e5-small",
+    "dimensions": 384,
+    "vectors": 1463,
+    "float32Bytes": 2247168,
+    "bytesPerVector": 1536,
+    "modelWeightBytes": 133466304
+   },
+   {
+    "model": "bge-base",
+    "dimensions": 768,
+    "vectors": 1463,
+    "float32Bytes": 4494336,
+    "bytesPerVector": 3072,
+    "modelWeightBytes": 437955512
+   }
+  ],
+  "postgres": {
+   "chunks": {
+    "totalBytes": 1449984,
+    "heapBytes": 630784
+   },
+   "chunks_search_idx": {
+    "totalBytes": 688128,
+    "heapBytes": 663552
+   },
+   "document_pages": {
+    "totalBytes": 458752,
+    "heapBytes": 24576
+   },
+   "documents": {
+    "totalBytes": 114688,
+    "heapBytes": 8192
+   },
+   "facts": {
+    "totalBytes": 212992,
+    "heapBytes": 65536
+   }
+  },
+  "rowCounts": {
+   "chunks": 682,
+   "facts": 291
+  },
+  "note": "Database counts include probe workspaces (quarry, other firm) and shadow rows. Vector stores cover all 1,463 units, probes included."
+ }
+}

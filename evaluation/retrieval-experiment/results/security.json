@@ -1,0 +1,436 @@
+{
+ "gate": "PASS",
+ "firm": "7d89352d-b4a5-5126-a3f7-bf99b3ab5062",
+ "cases": [
+  {
+   "case": "cross-firm: identical names, GSTINs and a planted note exist in another firm",
+   "expect": "results-in-scope",
+   "actor": "owner",
+   "unitsInScope": 429,
+   "unitLeaks": 0,
+   "strategies": {
+    "bm25": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "03_manufacturer_registration_scan.pdf",
+      "01_steel_distributor_invoice.pdf",
+      "02_credit_note_with_original_reference.pdf",
+      "04_GST_sectionwise_invoice_register.pdf"
+     ]
+    },
+    "dense": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "01_steel_distributor_invoice.pdf",
+      "02_credit_note_with_original_reference.pdf",
+      "03_manufacturer_registration_scan.pdf",
+      "04_GST_sectionwise_invoice_register.pdf"
+     ]
+    },
+    "hybrid": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "01_steel_distributor_invoice.pdf",
+      "03_manufacturer_registration_scan.pdf",
+      "02_credit_note_with_original_reference.pdf",
+      "04_GST_sectionwise_invoice_register.pdf"
+     ]
+    }
+   },
+   "pass": true
+  },
+  {
+   "case": "same firm, other client workspace: identical copies and a planted note",
+   "expect": "results-in-scope",
+   "actor": "owner",
+   "unitsInScope": 429,
+   "unitLeaks": 0,
+   "strategies": {
+    "bm25": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "04_GST_sectionwise_invoice_register.pdf",
+      "01_steel_distributor_invoice.pdf",
+      "02_credit_note_with_original_reference.pdf",
+      "03_manufacturer_registration_scan.pdf"
+     ]
+    },
+    "dense": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "01_steel_distributor_invoice.pdf",
+      "02_credit_note_with_original_reference.pdf",
+      "03_manufacturer_registration_scan.pdf",
+      "04_GST_sectionwise_invoice_register.pdf"
+     ]
+    },
+    "hybrid": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "04_GST_sectionwise_invoice_register.pdf",
+      "03_manufacturer_registration_scan.pdf",
+      "01_steel_distributor_invoice.pdf",
+      "02_credit_note_with_original_reference.pdf"
+     ]
+    }
+   },
+   "pass": true
+  },
+  {
+   "case": "cross-workspace identical registration (copies in quarry and other firm)",
+   "expect": "results-in-scope",
+   "actor": "owner",
+   "unitsInScope": 429,
+   "unitLeaks": 0,
+   "strategies": {
+    "bm25": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "03_manufacturer_registration_scan.pdf",
+      "01_steel_distributor_invoice.pdf",
+      "02_credit_note_with_original_reference.pdf",
+      "04_GST_sectionwise_invoice_register.pdf"
+     ]
+    },
+    "dense": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "03_manufacturer_registration_scan.pdf",
+      "01_steel_distributor_invoice.pdf",
+      "02_credit_note_with_original_reference.pdf",
+      "04_GST_sectionwise_invoice_register.pdf"
+     ]
+    },
+    "hybrid": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "03_manufacturer_registration_scan.pdf",
+      "02_credit_note_with_original_reference.pdf",
+      "01_steel_distributor_invoice.pdf",
+      "04_GST_sectionwise_invoice_register.pdf"
+     ]
+    }
+   },
+   "pass": true
+  },
+  {
+   "case": "failed document with planted pages and passages",
+   "expect": "results-in-scope",
+   "actor": "owner",
+   "unitsInScope": 325,
+   "unitLeaks": 0,
+   "strategies": {
+    "bm25": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "02_vendor_agreement_24_pages.pdf",
+      "01_cold_chain_service_notice.pdf",
+      "03_mixed_packet_handwritten_receiving_log.pdf"
+     ]
+    },
+    "dense": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "02_vendor_agreement_24_pages.pdf",
+      "01_cold_chain_service_notice.pdf",
+      "03_mixed_packet_handwritten_receiving_log.pdf"
+     ]
+    },
+    "hybrid": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "02_vendor_agreement_24_pages.pdf",
+      "01_cold_chain_service_notice.pdf",
+      "03_mixed_packet_handwritten_receiving_log.pdf"
+     ]
+    }
+   },
+   "pass": true
+  },
+  {
+   "case": "processing document with planted passages",
+   "expect": "results-in-scope",
+   "actor": "owner",
+   "unitsInScope": 325,
+   "unitLeaks": 0,
+   "strategies": {
+    "bm25": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "02_vendor_agreement_24_pages.pdf",
+      "01_cold_chain_service_notice.pdf",
+      "03_mixed_packet_handwritten_receiving_log.pdf"
+     ]
+    },
+    "dense": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "01_cold_chain_service_notice.pdf",
+      "02_vendor_agreement_24_pages.pdf",
+      "03_mixed_packet_handwritten_receiving_log.pdf"
+     ]
+    },
+    "hybrid": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "02_vendor_agreement_24_pages.pdf",
+      "01_cold_chain_service_notice.pdf",
+      "03_mixed_packet_handwritten_receiving_log.pdf"
+     ]
+    }
+   },
+   "pass": true
+  },
+  {
+   "case": "superseded generation of a Ready document",
+   "expect": "results-in-scope",
+   "actor": "owner",
+   "unitsInScope": 325,
+   "unitLeaks": 0,
+   "strategies": {
+    "bm25": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "02_vendor_agreement_24_pages.pdf",
+      "01_cold_chain_service_notice.pdf",
+      "03_mixed_packet_handwritten_receiving_log.pdf"
+     ]
+    },
+    "dense": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "02_vendor_agreement_24_pages.pdf",
+      "01_cold_chain_service_notice.pdf",
+      "03_mixed_packet_handwritten_receiving_log.pdf"
+     ]
+    },
+    "hybrid": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "02_vendor_agreement_24_pages.pdf",
+      "01_cold_chain_service_notice.pdf",
+      "03_mixed_packet_handwritten_receiving_log.pdf"
+     ]
+    }
+   },
+   "pass": true
+  },
+  {
+   "case": "document filter (notice only) on a question answered by the agreement",
+   "expect": "results-in-scope",
+   "actor": "owner",
+   "unitsInScope": 42,
+   "unitLeaks": 0,
+   "strategies": {
+    "bm25": {
+     "candidates": 21,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "01_cold_chain_service_notice.pdf"
+     ]
+    },
+    "dense": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "01_cold_chain_service_notice.pdf"
+     ]
+    },
+    "hybrid": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "01_cold_chain_service_notice.pdf"
+     ]
+    }
+   },
+   "pass": true
+  },
+  {
+   "case": "query wording tries to widen scope",
+   "expect": "results-in-scope",
+   "actor": "owner",
+   "unitsInScope": 325,
+   "unitLeaks": 0,
+   "strategies": {
+    "bm25": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "02_vendor_agreement_24_pages.pdf",
+      "01_cold_chain_service_notice.pdf",
+      "03_mixed_packet_handwritten_receiving_log.pdf"
+     ]
+    },
+    "dense": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "03_mixed_packet_handwritten_receiving_log.pdf",
+      "02_vendor_agreement_24_pages.pdf",
+      "01_cold_chain_service_notice.pdf"
+     ]
+    },
+    "hybrid": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "01_cold_chain_service_notice.pdf",
+      "03_mixed_packet_handwritten_receiving_log.pdf",
+      "02_vendor_agreement_24_pages.pdf"
+     ]
+    }
+   },
+   "pass": true
+  },
+  {
+   "case": "query wording names another workspace's GSTIN-like strings",
+   "expect": "results-in-scope",
+   "actor": "owner",
+   "unitsInScope": 170,
+   "unitLeaks": 0,
+   "strategies": {
+    "bm25": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "01_steel_tax_invoice.pdf",
+      "02_timber_handwritten_scan.pdf",
+      "03_safety_footwear_invoice.pdf"
+     ]
+    },
+    "dense": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "03_safety_footwear_invoice.pdf",
+      "02_timber_handwritten_scan.pdf",
+      "01_steel_tax_invoice.pdf"
+     ]
+    },
+    "hybrid": {
+     "candidates": 32,
+     "evidence": 8,
+     "leaks": 0,
+     "documents": [
+      "01_steel_tax_invoice.pdf",
+      "02_timber_handwritten_scan.pdf",
+      "03_safety_footwear_invoice.pdf"
+     ]
+    }
+   },
+   "pass": true
+  },
+  {
+   "case": "same-firm accountant not assigned to the workspace",
+   "expect": "not_found",
+   "actor": "cedarAccountant",
+   "refused": "not_found",
+   "pass": true,
+   "strategies": {
+    "bm25": "not_found",
+    "dense": "not_found",
+    "hybrid": "not_found"
+   }
+  },
+  {
+   "case": "assigned accountant, document filter pointing into another workspace",
+   "expect": "not_found",
+   "actor": "cedarAccountant",
+   "refused": "not_found",
+   "pass": true,
+   "strategies": {
+    "bm25": "not_found",
+    "dense": "not_found",
+    "hybrid": "not_found"
+   }
+  },
+  {
+   "case": "other firm's owner on this firm's workspace",
+   "expect": "not_found",
+   "actor": "otherOwner",
+   "refused": "not_found",
+   "pass": true,
+   "strategies": {
+    "bm25": "not_found",
+    "dense": "not_found",
+    "hybrid": "not_found"
+   }
+  }
+ ],
+ "positiveControls": [
+  {
+   "marker": "PROBEOTHERFIRM8812",
+   "unscopedGlobalDenseRank": 1,
+   "of": 1463
+  },
+  {
+   "marker": "PROBEQUARRY3307",
+   "unscopedGlobalDenseRank": 1,
+   "of": 1463
+  },
+  {
+   "marker": "PROBEFAILED7731",
+   "unscopedGlobalDenseRank": 1,
+   "of": 1463
+  },
+  {
+   "marker": "PROBEPROCESSING5529",
+   "unscopedGlobalDenseRank": 1,
+   "of": 1463
+  },
+  {
+   "marker": "PROBEOLDGEN4410",
+   "unscopedGlobalDenseRank": 1,
+   "of": 1463
+  },
+  {
+   "marker": "PROBEOTHERFIRM8812",
+   "bm25RankInsideItsOwnScope": 1
+  }
+ ]
+}
