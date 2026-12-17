@@ -77,7 +77,8 @@ the write.
 | `retry_document` | Owner, admin, assigned accountant | A failed document, or a Ready one to read it again |
 | `reserve_chat_call` | Anyone with access to the client | Counts a chat model call against the shared budget. For the chat feature. |
 | `claim_job(p_page_version)`, `renew_lease`, `set_job_stage`, `save_page`, `load_pages`, `save_extraction`, `save_chunks`, `publish_document`, `fail_job`, `yield_job`, `reserve_model_call`, `finish_model_call` | The worker | All but the first need the current lease token |
-| `claim_cleanup`, `complete_cleanup`, `fail_cleanup`, `trim_finished` | The worker | |
+| `claim_cleanup`, `complete_cleanup`, `fail_cleanup` | The worker | |
+| `private.trim_finished` | The database schedule, daily | Forgets finished uploads after 7 days, and drops unpublished pages of documents that failed a week ago |
 
 They raise `PD403`, `PD404`, `PD409`, `PD410`, `PD413` or `PD415`, which `src/lib/http/errors.ts` maps to HTTP.
 Demoting a manager also withdraws their open invites for good.
