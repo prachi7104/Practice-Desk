@@ -3,7 +3,7 @@
 import type { Line, StoredPage, Table } from "@/lib/processing/contract";
 import { readNumber } from "./decimal";
 import type { Field, Source } from "./schema";
-import { DATE_LABEL, GSTIN_LABEL, NUMBER_LABEL, totalKind } from "./vocabulary";
+import { DATE_LABEL, GSTIN_LABEL, NUMBER_LABEL, ORIGINAL_LABEL, totalKind } from "./vocabulary";
 
 export type Pair = { label: string; value: string; source: Source; review: boolean; block: string; heading: string | null };
 export type TextBlock = { id: string; kind: string; heading: string | null; lines: { text: string; source: Source; line: Line }[] };
@@ -33,7 +33,7 @@ export function textBlocks(pages: StoredPage[]): TextBlock[] {
   });
 }
 
-const KNOWN_LABEL = (text: string) => NUMBER_LABEL.test(text) || DATE_LABEL.test(text) || GSTIN_LABEL.test(text) || totalKind(text) !== null;
+const KNOWN_LABEL = (text: string) => NUMBER_LABEL.test(text) || DATE_LABEL.test(text) || GSTIN_LABEL.test(text) || ORIGINAL_LABEL.test(text) || totalKind(text) !== null;
 
 /** Everything printed as a label with a value: "Label: value", "Label   value", or a value under its label. */
 export function labelledValues(blocks: TextBlock[], tables: PlacedTable[]): Pair[] {

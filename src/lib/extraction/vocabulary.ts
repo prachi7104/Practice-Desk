@@ -4,7 +4,7 @@ import type { RegisterRole, Role, Total } from "./schema";
 
 const PARTY: [Role, RegExp][] = [
   ["seller", /\b(?:supplier|seller|vendor|(?:billed|sold|issued|invoiced?) (?:from|by)|bill from|service provider)\b|^from$/i],
-  ["buyer", /\b(?:buyer|customer|(?:bill(?:ed)?|sold|invoiced?) to|purchaser|recipient)\b|^(?:to|client)$/i],
+  ["buyer", /\b(?:buyer|customer|(?:bill(?:ed)?|sold|invoiced?|issued) to|purchaser|recipient)\b|^(?:to|client)$/i],
   ["consignee", /\b(?:consignee|(?:ship(?:ped)?|deliver(?:ed|y)?) to|delivery address)\b/i],
   ["manufacturer", /\b(?:manufacturer|manufactured by|made by|maker)\b/i],
   ["registrant", /\b(?:registrant|taxpayer|registered person)\b/i],
@@ -28,8 +28,8 @@ const TOTALS: [Total["kind"], RegExp][] = [
   ["page_subtotal", /\bpage\s+(?:sub[- ]?)?total\b|\b(?:carried|brought) (?:forward|over)\b|\bb\/f\b|\bc\/f\b/i],
   ["rounding", /\bround(?:ed|ing)?(?:[ -]?off)?\b/i],
   ["discount", /\b(?:discount|rebate|less)\b/i],
-  ["net", /\bsub[- ]?total\b|\bnet (?:taxable|amount|value|total)\b|\btaxable (?:value|amount|total)\b|\btotal (?:before|excluding|excl\.?|ex\.?) (?:tax|gst|vat)\b|\bassessable value\b|^net$/i],
-  ["total", /\b(?:grand|invoice|printed|overall|final) total\b|\btotal (?:amount|due|payable|value|invoice|including|incl|inr|usd|eur|gbp)\b|\bamount (?:due|payable)\b|\bbalance (?:due|payable)\b|^total$|^net payable$/i],
+  ["net", /\bsub[- ]?total\b|\bnet (?:taxable|amount|value|total)\b|\btaxable (?:value|amount|total)\b|\btotal (?:before|excluding|excl\.?|ex\.?) (?:tax|gst|vat)\b|\bassessable value\b|\bvalue of (?:taxable )?supply\b|^net$/i],
+  ["total", /\b(?:grand|invoice|printed|overall|final) total\b|\btotal (?:amount|due|payable|value|invoice|including|incl|inr|usd|eur|gbp)\b|\bamount (?:due|payable)\b|\bbalance (?:due|payable)\b|\bcredit (?:amount|total)\b|\btotal credit\b|^total$|^net payable$/i],
   ["tax", /\b(?:igst|cgst|sgst|utgst|gst|vat|cess|tax)\b/i],
   ["charge", /\b(?:handling|freight|shipping|delivery|carriage|packing|packaging|insurance|transport(?:ation)?|postage|surcharge|charges?|fees?)\b/i],
 ];

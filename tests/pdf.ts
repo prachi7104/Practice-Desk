@@ -13,7 +13,8 @@ type Page = { lines?: string[]; images?: [x: number, y: number, width: number, h
   jpeg?: { data: Buffer; width: number; height: number; box: [x: number, y: number, width: number, height: number] };
   size?: [width: number, height: number];
 };
-export type Placed = { x: number; y: number; text: string; size?: number; angle?: number; hidden?: boolean };
+export type Placed = { x: number; y: number; text: string; size?: number; angle?: number; hidden?: boolean; font?: "sans" | "serif" | "mono" };
+const FONTS = { sans: "F1", serif: "F3", mono: "F4" } as const;
 
 const stream = (body: string) => `<< /Length ${body.length} >>\nstream\n${body}\nendstream`;
 
@@ -21,7 +22,8 @@ export function makePdf(pages: (Page | string)[]): Buffer {
   const objects: string[] = ["", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\nstream\n@\nendstream",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 6 0 R >>", stream(`/CIDInit /ProcSet findresource begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange
-3 beginbfrange <20> <3E> <0001> <3F> <5D> <0001> <5E> <7C> <0001> endbfrange endcmap end`)];
+3 beginbfrange <20> <3E> <0001> <3F> <5D> <0001> <5E> <7C> <0001> endbfrange endcmap end`),
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>"];
   const kids = pages.map((entry) => {
     const page: Page = typeof entry === "string" ? { lines: [entry] } : entry;
     const escape = (text: string) => text.replace(/[\\()]/g, "\\$&");
@@ -34,9 +36,9 @@ export function makePdf(pages: (Page | string)[]): Buffer {
     }
     const content = [
       ...(page.jpeg ? [`q ${page.jpeg.box[2]} 0 0 ${page.jpeg.box[3]} ${page.jpeg.box[0]} ${high - page.jpeg.box[1] - page.jpeg.box[3]} cm /Im2 Do Q`] : []),
-      ...(page.text ?? []).map(({ x, y, text, size = 10, angle = 0, hidden }) => {
+      ...(page.text ?? []).map(({ x, y, text, size = 10, angle = 0, hidden, font = "sans" }) => {
         const [cos, sin] = [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)].map((value) => value.toFixed(5));
-        return `BT ${hidden ? 3 : 0} Tr /F1 ${size} Tf ${cos} ${sin} ${sin!.startsWith("-") ? sin!.slice(1) : `-${sin}`} ${cos} ${x} ${high - y} Tm (${escape(text)}) Tj ET`;
+        return `BT ${hidden ? 3 : 0} Tr /${FONTS[font]} ${size} Tf ${cos} ${sin} ${sin!.startsWith("-") ? sin!.slice(1) : `-${sin}`} ${cos} ${x} ${high - y} Tm (${escape(text)}) Tj ET`;
       }),
       ...(page.rules ?? []).map(([x0, y0, x1, y1]) => `0.5 w ${x0} ${high - y0} m ${x1} ${high - y1} l S`),
       ...(page.lines ?? []).map((line, index) => `BT /F1 12 Tf 72 ${720 - index * 18} Td (${escape(line)}) Tj ET`),
@@ -54,7 +56,7 @@ export function makePdf(pages: (Page | string)[]): Buffer {
       objects.push(`<< /Type /Annot /Subtype /Widget /FT /${page.field.type} /T (field) ${value} /F 4 /Rect [72 300 272 320] /AP << /N ${objects.length} 0 R >> >>`);
       annotations = `/Annots [${objects.length} 0 R]`;
     }
-    objects.push(`<< /Type /Page /Parent 2 0 R ${annotations} /MediaBox [0 0 ${wide} ${high}] /Contents ${contents} 0 R /Resources << /Font << /F1 3 0 R /F2 5 0 R >> /XObject << /Im1 4 0 R ${jpeg} >> >> >>`);
+    objects.push(`<< /Type /Page /Parent 2 0 R ${annotations} /MediaBox [0 0 ${wide} ${high}] /Contents ${contents} 0 R /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 7 0 R /F4 8 0 R >> /XObject << /Im1 4 0 R ${jpeg} >> >> >>`);
     return `${objects.length} 0 R`;
   });
   objects[0] = "<< /Type /Catalog /Pages 2 0 R >>";

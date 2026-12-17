@@ -56,7 +56,7 @@ function classify(title: string, blocks: TextBlock[], tables: PlacedTable[], pai
   // The title decides. Without a telling title, the first few lines may, and after that the content.
   const opening = blocks.filter(({ id }) => id.startsWith("1:")).flatMap(({ lines }) => lines.map(({ text }) => text)).slice(0, 12).filter((text) => text.length <= 60);
   for (const text of [title, ...opening]) {
-    if (/\bregist(?:ration|ered)\b.*\b(?:certificate|record|details)\b|\b(?:certificate|form) (?:of registration|gst reg)/i.test(text) && pairs.some(({ label }) => GSTIN_LABEL.test(label))) return "gst_registration";
+    if (/\bregist(?:ration|ered)\b.*\b(?:certificate|record|details)\b|\b(?:certificate|form) (?:of (?:gst )?registration|gst reg)/i.test(text) && pairs.some(({ label }) => GSTIN_LABEL.test(label))) return "gst_registration";
     if (/\b(?:register|ledger|gstr-?\d\w?)\b/i.test(text) && !/\bregister(?:ed)?\s+(?:office|address)\b/i.test(text) && tables.some(isRegister)) return "gst_register";
     if (/\bcredit (?:note|memo)\b/i.test(text)) return "credit_note";
     if (/\b(?:tax invoice|invoice|bill of supply)\b/i.test(text) && !/\b(?:register|agreement|notice|summary|policy)\b/i.test(text)) return "invoice";
@@ -79,6 +79,13 @@ const isItems = ({ table }: PlacedTable) => {
 
 // Parties ----------------------------------------------------------------------------------------------
 
+/** "Halcyon Pumps Limited, Coimbatore. Supplied by us as distributor." names "Halcyon Pumps Limited": a name ends at the
+ * end of its sentence, and a town after a company suffix is an address. "Pvt. Ltd." does not end a sentence. */
+const SUFFIX = "(?:limited|ltd|llp|inc|plc|gmbh|company|co|corporation|corp|works|industries)";
+function nameOnly(value: string) {
+  const sentence = value.replace(new RegExp(`(?<=\\p{L}{3})\\.\\s+(?!(?i:${SUFFIX})\\b)[A-Z][a-z]+\\s.*$`, "u"), "");
+  return sentence.replace(new RegExp(`(\\b${SUFFIX}\\.?),\\s*[A-Z][\\p{L} -]{1,30}$`, "iu"), "$1");
+}
 const looksLikeName = (text: string) => /\p{L}{2}/u.test(text) && text.length <= 120 && !/@|^\+?\d[\d\s-]{6,}$/.test(text) && readNumber(text) === null && !readDate(text);
 
 /** Reads boxes such as "Bill to", and labels such as "Manufacturer: ...". A role is only ever taken from its own words. */
@@ -109,7 +116,7 @@ function findParties(blocks: TextBlock[], pairs: Pair[]): Party[] {
     if (GSTIN_LABEL.test(pair.label)) {
       // "Supplier GSTIN: ..." says whose it is. A bare GSTIN outside a party's box does not.
       for (const party of found) if (roles.includes(party.role) && !party.gstin.value) party.gstin = field(pair.value, pair.source, pair.review);
-    } else if (looksLikeName(pair.value)) for (const role of roles) note(role, field(pair.value.split("\t")[0]!, pair.source, pair.review));
+    } else if (looksLikeName(pair.value)) for (const role of roles) note(role, field(nameOnly(pair.value.split("\t")[0]!), pair.source, pair.review));
   }
   return found;
 }

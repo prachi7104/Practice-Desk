@@ -80,6 +80,8 @@ export function checkInvoice(extraction: Extraction): Warning[] {
     if (item.amount === null && quantity !== null && price !== null) { item.review = true; found.push(review("missing_amount", "This row has a quantity and a price but no amount.", [item.source])); }
     if (quantity === null || price === null) continue;
     let expected = multiply(decimal(quantity), decimal(price));
+    // A credit note may print a returned line as a negative amount against a positive quantity and price.
+    if (extraction.type === "credit_note" && amount !== null && decimal(amount).units < 0n && expected.units > 0n) expected = negate(expected);
     const percent = /^(\d+(?:\.\d+)?)\s*%$/.exec(item.discount ?? "")?.[1];
     const off = percent ? multiply(expected, multiply(decimal(percent), decimal("0.01"))) : readNumber(item.discount);
     if (item.discount !== null && off === null) continue; // a discount in words cannot be checked
