@@ -39,39 +39,67 @@ export async function initUpload(actor: string, workspaceId: string, file: { fil
   return { uploadId: reserved.upload_id, uploadUrl: signed.data.signedUrl, expiresAt: reserved.expires_at };
 }
 
+type Finalized = { documentId: string; duplicate: boolean };
+
 /**
  * Turns an uploaded object into a document. Everything recorded is worked out from the stored bytes,
  * and those exact bytes are saved to a new path, so the upload address can never change the document.
- * Safe to repeat: the same reservation always gives the same answer.
+ *
+ * Safe to repeat, also at the same time: the database stores the first outcome, and every call for the same
+ * reservation gives that one. A call may look at the uploaded object after another has finished with it and
+ * cleanup has replaced it. Whatever this call then makes of the object, the stored outcome wins.
  */
-export async function finalizeUpload(actor: string, workspaceId: string, uploadId: string) {
+export async function finalizeUpload(actor: string, workspaceId: string, uploadId: string): Promise<Finalized> {
   const db = createAdminSupabase(30_000);
   const reservation = { p_actor: actor, p_workspace: workspaceId, p_upload: uploadId };
-  const upload = firstRow(await db.rpc("begin_finalize", reservation));
-  if (upload.rejection) throw REJECTIONS[upload.rejection]!();
-  if (upload.document_id) return { documentId: upload.document_id, duplicate: upload.duplicate };
-
-  const reject = async (reason: keyof typeof REJECTIONS) => {
-    unwrap(await db.rpc("reject_upload", { ...reservation, p_reason: reason }));
-    return REJECTIONS[reason]!();
+  /** The outcome already recorded, if there is one. */
+  const recorded = async (): Promise<{ path: string; outcome: Finalized | null }> => {
+    const upload = firstRow(await db.rpc("begin_finalize", reservation));
+    if (upload.rejection) throw REJECTIONS[upload.rejection]!();
+    return { path: upload.path, outcome: upload.document_id ? { documentId: upload.document_id, duplicate: upload.duplicate } : null };
   };
-  const bytes = await download(db, upload.path);
-  if (bytes.length === 0) throw await reject("empty_file");
-  if (bytes.length > MAX_FILE_BYTES) throw await reject("file_too_large");
-  const mediaType = detectMediaType(bytes);
-  if (!mediaType) throw await reject("unsupported_content");
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const { path, outcome } = await recorded();
+  if (outcome) return outcome;
 
-  const staged = firstRow(await db.rpc("stage_upload", { ...reservation, p_sha256_hex: sha256, p_size: bytes.length, p_media_type: mediaType }));
-  if (staged.document_id) return { documentId: staged.document_id, duplicate: true };
+  let problem: keyof typeof REJECTIONS | null = null;
+  const bytes = await download(db, path);
+  const mediaType = bytes && detectMediaType(bytes);
+  if (!bytes) {
+    const { outcome: meanwhile } = await recorded();
+    if (meanwhile) return meanwhile;
+    throw new AppError(409, "upload_missing", "The file hasn't arrived yet. Upload it, then try again.");
+  }
+  if (bytes.length === 0) problem = "empty_file";
+  else if (bytes.length > MAX_FILE_BYTES) problem = "file_too_large";
+  else if (!mediaType) problem = "unsupported_content";
+  if (problem || !mediaType) {
+    unwrap(await db.rpc("reject_upload", { ...reservation, p_reason: problem! })); // does nothing if an outcome is recorded
+    const { outcome: meanwhile } = await recorded();
+    if (meanwhile) return meanwhile;
+    throw REJECTIONS[problem!]!();
+  }
+
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  /** A call that was refused because another one has just settled this upload reports what that one settled. */
+  const settled = async <T>(result: { data: T[] | null; error: { code?: string; message?: string } | null }): Promise<{ row: T } | { outcome: Finalized }> => {
+    if (result.error?.message === "upload_expired") {
+      const { outcome: meanwhile } = await recorded();
+      if (meanwhile) return { outcome: meanwhile };
+    }
+    return { row: firstRow(result) };
+  };
+  const stage = await settled(await db.rpc("stage_upload", { ...reservation, p_sha256_hex: sha256, p_size: bytes.length, p_media_type: mediaType }));
+  if ("outcome" in stage) return stage.outcome;
+  const staged = stage.row;
+  if (staged.document_id) return (await recorded()).outcome ?? { documentId: staged.document_id, duplicate: true };
   const copied = await db.storage.from(BUCKET).upload(staged.path, bytes, { contentType: mediaType, upsert: false });
   // Calls repeated for one upload share a path, so "already there" means another call saved these same bytes.
   if (copied.error && statusOf(copied.error) !== 409) throw new AppError(503, "storage_unavailable", "File storage isn't responding. Try again in a moment.");
 
-  const done = firstRow(await db.rpc("finalize_upload", {
+  const done = await settled(await db.rpc("finalize_upload", {
     ...reservation, p_path: staged.path, p_sha256_hex: sha256, p_size: bytes.length, p_media_type: mediaType,
   }));
-  return { documentId: done.document_id, duplicate: done.duplicate };
+  return "outcome" in done ? done.outcome : { documentId: done.row.document_id, duplicate: done.row.duplicate };
 }
 
 export async function cancelUpload(actor: string, workspaceId: string, uploadId: string) {
@@ -84,10 +112,10 @@ const statusOf = (error: object) => {
   return Number(statusCode ?? status ?? 0);
 };
 
-async function download(db: ReturnType<typeof createAdminSupabase>, path: string) {
+async function download(db: ReturnType<typeof createAdminSupabase>, path: string): Promise<Buffer | null> {
   const { data, error } = await db.storage.from(BUCKET).download(path);
   if (data) return Buffer.from(await data.arrayBuffer());
   const status = statusOf(error);
-  if (status === 400 || status === 404) throw new AppError(409, "upload_missing", "The file hasn't arrived yet. Upload it, then try again.");
+  if (status === 400 || status === 404) return null;
   throw new AppError(503, "storage_unavailable", "File storage isn't responding. Try again in a moment.");
 }

@@ -16,49 +16,58 @@ export type Database = {
     Tables: {
       chunks: {
         Row: {
+          bytes: number | null
           document_id: string
           firm_id: string
           generation: number
+          kind: string
           line_end: number
           line_start: number
           page_no: number
           search: unknown
+          section: string | null
           seq: number
           text: string
           workspace_id: string
         }
         ComputedFields: never
         Insert: {
+          bytes?: never
           document_id: string
           firm_id: string
           generation: number
+          kind?: string
           line_end: number
           line_start: number
           page_no: number
           search?: never
+          section?: string | null
           seq: number
           text: string
           workspace_id: string
         }
         Update: {
+          bytes?: never
           document_id?: string
           firm_id?: string
           generation?: number
+          kind?: string
           line_end?: number
           line_start?: number
           page_no?: number
           search?: never
+          section?: string | null
           seq?: number
           text?: string
           workspace_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "chunks_document_id_page_no_fkey"
-            columns: ["document_id", "page_no"]
+            foreignKeyName: "chunks_document_id_generation_page_no_fkey"
+            columns: ["document_id", "generation", "page_no"]
             isOneToOne: false
             referencedRelation: "document_pages"
-            referencedColumns: ["document_id", "page_no"]
+            referencedColumns: ["document_id", "generation", "page_no"]
           },
           {
             foreignKeyName: "chunks_firm_id_workspace_id_document_id_fkey"
@@ -71,41 +80,50 @@ export type Database = {
       }
       document_pages: {
         Row: {
+          bytes: number | null
           content: NonNullable<Json>
           created_at: string
           document_id: string
           extractor: string
           firm_id: string
+          generation: number
           height: number
           method: string
           page_no: number
+          rotation: number
           warnings: NonNullable<Json>
           width: number
           workspace_id: string
         }
         ComputedFields: never
         Insert: {
+          bytes?: never
           content: NonNullable<Json>
           created_at?: string
           document_id: string
           extractor: string
           firm_id: string
+          generation: number
           height: number
           method: string
           page_no: number
+          rotation?: number
           warnings?: NonNullable<Json>
           width: number
           workspace_id: string
         }
         Update: {
+          bytes?: never
           content?: NonNullable<Json>
           created_at?: string
           document_id?: string
           extractor?: string
           firm_id?: string
+          generation?: number
           height?: number
           method?: string
           page_no?: number
+          rotation?: number
           warnings?: NonNullable<Json>
           width?: number
           workspace_id?: string
@@ -124,6 +142,7 @@ export type Database = {
         Row: {
           attempts: number
           created_at: string
+          doc_type: string | null
           error_code: string | null
           error_page: number | null
           failed_stage: Database["public"]["Enums"]["processing_stage"] | null
@@ -136,6 +155,8 @@ export type Database = {
           page_count: number | null
           pages_done: number
           ready_at: string | null
+          refreshing: boolean
+          review_count: number
           sha256: string
           size_bytes: number
           stage: Database["public"]["Enums"]["processing_stage"] | null
@@ -150,6 +171,7 @@ export type Database = {
         Insert: {
           attempts?: number
           created_at?: string
+          doc_type?: string | null
           error_code?: string | null
           error_page?: number | null
           failed_stage?: Database["public"]["Enums"]["processing_stage"] | null
@@ -162,6 +184,8 @@ export type Database = {
           page_count?: number | null
           pages_done?: number
           ready_at?: string | null
+          refreshing?: boolean
+          review_count?: number
           sha256: string
           size_bytes: number
           stage?: Database["public"]["Enums"]["processing_stage"] | null
@@ -175,6 +199,7 @@ export type Database = {
         Update: {
           attempts?: number
           created_at?: string
+          doc_type?: string | null
           error_code?: string | null
           error_page?: number | null
           failed_stage?: Database["public"]["Enums"]["processing_stage"] | null
@@ -187,6 +212,8 @@ export type Database = {
           page_count?: number | null
           pages_done?: number
           ready_at?: string | null
+          refreshing?: boolean
+          review_count?: number
           sha256?: string
           size_bytes?: number
           stage?: Database["public"]["Enums"]["processing_stage"] | null
@@ -211,6 +238,115 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      extractions: {
+        Row: {
+          bytes: number | null
+          created_at: string
+          data: NonNullable<Json>
+          document_id: string
+          firm_id: string
+          generation: number
+          type: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bytes?: never
+          created_at?: string
+          data: NonNullable<Json>
+          document_id: string
+          firm_id: string
+          generation: number
+          type: string
+          workspace_id: string
+        }
+        Update: {
+          bytes?: never
+          created_at?: string
+          data?: NonNullable<Json>
+          document_id?: string
+          firm_id?: string
+          generation?: number
+          type?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "extractions_firm_id_workspace_id_document_id_fkey"
+            columns: ["firm_id", "workspace_id", "document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["firm_id", "workspace_id", "id"]
+          },
+        ]
+      }
+      facts: {
+        Row: {
+          box: Json | null
+          bytes: number | null
+          document_id: string
+          firm_id: string
+          generation: number
+          kind: string
+          line_no: number | null
+          name: string | null
+          page_no: number
+          review: boolean
+          role: string
+          seq: number
+          value: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          box?: Json | null
+          bytes?: never
+          document_id: string
+          firm_id: string
+          generation: number
+          kind: string
+          line_no?: number | null
+          name?: string | null
+          page_no: number
+          review?: boolean
+          role: string
+          seq: number
+          value: string
+          workspace_id: string
+        }
+        Update: {
+          box?: Json | null
+          bytes?: never
+          document_id?: string
+          firm_id?: string
+          generation?: number
+          kind?: string
+          line_no?: number | null
+          name?: string | null
+          page_no?: number
+          review?: boolean
+          role?: string
+          seq?: number
+          value?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "facts_document_id_generation_page_no_fkey"
+            columns: ["document_id", "generation", "page_no"]
+            isOneToOne: false
+            referencedRelation: "document_pages"
+            referencedColumns: ["document_id", "generation", "page_no"]
+          },
+          {
+            foreignKeyName: "facts_firm_id_workspace_id_document_id_fkey"
+            columns: ["firm_id", "workspace_id", "document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["firm_id", "workspace_id", "id"]
           },
         ]
       }
@@ -485,7 +621,7 @@ export type Database = {
         }[]
       }
       claim_job: {
-        Args: Record<PropertyKey, never>
+        Args: { p_page_version: number }
         Returns: {
           attempt: number
           document_id: string
@@ -553,9 +689,29 @@ export type Database = {
           duplicate: boolean
         }[]
       }
+      finish_model_call: {
+        Args: {
+          p_call: string
+          p_ms: number
+          p_outcome: string
+          p_retry_seconds: number
+          p_status: number
+          p_tokens_in: number
+          p_tokens_out: number
+        }
+        Returns: undefined
+      }
       get_document_source: {
         Args: { p_actor: string; p_document: string }
         Returns: string
+      }
+      get_page_source: {
+        Args: { p_actor: string; p_document: string; p_page: number }
+        Returns: {
+          media_type: string
+          path: string
+          rotation: number
+        }[]
       }
       init_upload: {
         Args: {
@@ -585,11 +741,22 @@ export type Database = {
         Args: { p_job: string; p_lease: string }
         Returns: {
           content: Json
+          extractor: string
+          height: number
+          method: string
           page_no: number
+          rotation: number
+          warnings: Json
+          width: number
         }[]
       }
       publish_document: {
-        Args: { p_chunk_count: number; p_job: string; p_lease: string }
+        Args: {
+          p_chunk_count: number
+          p_fact_count: number
+          p_job: string
+          p_lease: string
+        }
         Returns: undefined
       }
       redeem_invite: {
@@ -613,6 +780,21 @@ export type Database = {
         Args: { p_job: string; p_lease: string }
         Returns: undefined
       }
+      reserve_model_call: {
+        Args: {
+          p_job: string
+          p_lease: string
+          p_model: string
+          p_page: number
+          p_purpose: string
+        }
+        Returns: {
+          call_id: string
+          failures: number
+          reason: string
+          wait_seconds: number
+        }[]
+      }
       retry_document: {
         Args: { p_actor: string; p_document: string }
         Returns: undefined
@@ -625,6 +807,16 @@ export type Database = {
         Args: { p_chunks: Json; p_job: string; p_lease: string }
         Returns: undefined
       }
+      save_extraction: {
+        Args: {
+          p_data: Json
+          p_facts: Json
+          p_job: string
+          p_lease: string
+          p_type: string
+        }
+        Returns: undefined
+      }
       save_page: {
         Args: {
           p_content: Json
@@ -634,6 +826,7 @@ export type Database = {
           p_lease: string
           p_method: string
           p_page: number
+          p_rotation: number
           p_warnings: Json
           p_width: number
         }

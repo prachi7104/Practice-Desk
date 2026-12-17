@@ -36,7 +36,7 @@ const MESSAGES: Record<string, string> = {
   file_too_large: "Files can be up to 10 MB.",
   upload_not_found: "That upload doesn't exist. Upload the file again.",
   upload_expired: "That upload took too long and has expired. Upload the file again.",
-  not_failed: "Only a failed document can be retried.",
+  not_finished: "This document is already waiting or being read.",
 };
 
 const STATUS: Record<string, 403 | 404 | 409 | 410 | 413 | 415 | undefined> = {
