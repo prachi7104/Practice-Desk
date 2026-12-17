@@ -1,5 +1,5 @@
 import type { GroundedAnswer } from "@/lib/answers/grounding";
-import { noAnswer, validateAnswer } from "@/lib/answers/grounding";
+import { ANSWER_VERSION, noAnswer, validateAnswer } from "@/lib/answers/grounding";
 import { assembleEvidence } from "@/lib/retrieval/assemble";
 import type { Candidate, Evidence, Snapshot } from "@/lib/retrieval/evidence";
 import type { ChatMessage, ChatResult } from "./types";
@@ -38,7 +38,7 @@ export async function runChat(question: string, dependencies: ChatDependencies) 
     else {
       generation = "fresh";
       const checked = validateAnswer(generated.value, evidence, question);
-      if (!checked) unavailable = "invalid_response";
+      if (!checked) unavailable = "unverified";
       else {
         answer = checked.answer;
         if (checked.cacheable && !incomplete) cacheAnswer = answer;
@@ -52,7 +52,7 @@ export async function runChat(question: string, dependencies: ChatDependencies) 
   const status = unavailable ? "unavailable" : incomplete && (!answer || answer.status === "not_found")
     ? "incomplete" : answer?.status ?? "incomplete";
   const result: ChatResult = {
-    status, answer, evidence, unavailable, generation, ready, processing, failed,
+    answerVersion: ANSWER_VERSION, status, answer, evidence, unavailable, generation, ready, processing, failed,
     retrieval: cachedEvidence ? "reused" : "fresh", elapsedMs: Math.max(0, Date.now() - started),
   };
 

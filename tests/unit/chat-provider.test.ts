@@ -5,7 +5,7 @@ const question = "What terms apply?";
 const reservation = (callId: string | null = "call", reason: string | null = null) =>
   ({ callId, reason, failures: 0, waitSeconds: null });
 const ledger = () => ({ reserve: vi.fn().mockResolvedValue(reservation()), finish: vi.fn().mockResolvedValue(undefined) });
-const body = { status: "not_found", uncertainty: null, claims: [] };
+const body = { selections: [] };
 
 beforeEach(() => {
   vi.stubEnv("SUPABASE_SECRET_KEY", "fake-key-for-unit-tests-only");
@@ -24,7 +24,7 @@ it("reserves the existing ledger before sending and parses a deterministic struc
     return Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(body) }] } }] });
   });
   expect(await answerProvider(budget, send).generate(question, [])).toEqual({ value: body });
-  expect(budget.finish).toHaveBeenCalledWith("call", expect.objectContaining({ outcome: "ok" }));
+  expect(budget.finish).toHaveBeenCalledWith("call", expect.objectContaining({ outcome: "schema_valid" }));
 });
 
 it("skips transport when the shared budget refuses a reservation", async () => {

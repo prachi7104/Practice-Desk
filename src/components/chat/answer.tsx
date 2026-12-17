@@ -7,7 +7,7 @@ import type { Evidence } from "@/lib/retrieval/evidence";
 function Citation({ workspaceId, item }: { workspaceId: string; item: Evidence }) {
   const query = hrefTo({ page: item.page, line: item.lineStart, box: item.box, ...(item.approx && { approx: true as const }) }, 1);
   return (
-    <Link href={`/w/${workspaceId}/documents/${item.documentId}${query}`} className="wrap-anywhere underline underline-offset-4">
+    <Link prefetch={false} href={`/w/${workspaceId}/documents/${item.documentId}${query}&generation=${item.generation}`} className="wrap-anywhere underline underline-offset-4">
       {item.filename}, p. {item.page}{item.lineStart ? `, line ${item.lineStart}` : ""}
     </Link>
   );
@@ -28,14 +28,15 @@ const reasons = {
   quota: "The daily answering budget has been reached.",
   busy: "Model calls are temporarily paused or rate limited.",
   provider: "The answering provider could not be reached or is not configured.",
-  invalid_response: "The generated response could not be verified against the passages.",
+  invalid_response: "The provider returned a response this application could not read.",
+  unverified: "We could not verify an answer from these passages. Review the original evidence below.",
 };
 
 const uncertainty = {
   missing_evidence: "Some parts of the question need more evidence.",
   review_required: "One or more extracted fields are marked for review. Check the original.",
-  ambiguous_party: "The sources associate this name with more than one GSTIN. Check which registration applies.",
-  conflicting_sources: "Review the cited wording and any limits or exceptions before relying on it.",
+
+
 };
 
 export function ChatAnswer({ workspaceId, result }: { workspaceId: string; result: ChatResult }) {
@@ -67,7 +68,7 @@ export function ChatAnswer({ workspaceId, result }: { workspaceId: string; resul
                   return item && (
                     <li key={position} className="border-l-2 pl-3">
                       <Citation workspaceId={workspaceId} item={item} />
-                      <blockquote className="wrap-anywhere">“{source.quote}”</blockquote>
+                      {source.quote !== claim.text && <blockquote className="wrap-anywhere">“{source.quote}”</blockquote>}
                     </li>
                   );
                 })}

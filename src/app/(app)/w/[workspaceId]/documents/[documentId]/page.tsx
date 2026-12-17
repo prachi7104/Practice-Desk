@@ -24,8 +24,21 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
     return access;
   });
   const [user, workspaces, document, generation] = await Promise.all([requireUser(), listWorkspaces(firm.id), getDocument(documentId), getGeneration(documentId)]);
+  const query = await searchParams;
+  if (query.generation !== undefined && (generation < 1 || query.generation !== String(generation))) {
+    return (
+      <>
+        <AppHeader email={user.email} firm={firm} role={role} workspaces={workspaces} workspace={workspace} />
+        <main className="mx-auto max-w-5xl space-y-4 px-6 py-8">
+          <h1 className="text-2xl font-semibold">Citation superseded</h1>
+          <p>The document has a newer reading or is no longer available. Ask again for a citation to current evidence.</p>
+          <Link href={`/w/${workspace.id}/chat`} className="underline underline-offset-4">Return to chat</Link>
+        </main>
+      </>
+    );
+  }
   const extraction = await getExtraction(documentId, generation);
-  const view = readView(await searchParams, document.pageCount ?? 1, extraction?.register?.rows.length ?? extraction?.invoice?.items.length ?? 0);
+  const view = readView(query, document.pageCount ?? 1, extraction?.register?.rows.length ?? extraction?.invoice?.items.length ?? 0);
   const page = await getPage(documentId, generation, view.page);
   const { label, detail } = describeStatus(document);
   return (

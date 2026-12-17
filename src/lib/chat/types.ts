@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { generatedSchema } from "@/lib/answers/grounding";
+import { renderedAnswerSchema } from "@/lib/answers/grounding";
 import { coverageSchema, evidenceSchema, MAX_EVIDENCE, MAX_QUESTION } from "@/lib/retrieval/evidence";
 
-export const unavailableSchema = z.enum(["timeout", "rate_limit", "quota", "busy", "provider", "invalid_response"]);
+export const unavailableSchema = z.enum(["timeout", "rate_limit", "quota", "busy", "provider", "invalid_response", "unverified"]);
 export const resultSchema = coverageSchema.extend({
   status: z.enum(["answered", "partial", "conflict", "not_found", "incomplete", "unavailable"]),
-  answer: generatedSchema.nullable(),
+  answerVersion: z.string(),
+  answer: renderedAnswerSchema.nullable(),
   evidence: z.array(evidenceSchema).max(MAX_EVIDENCE),
   unavailable: unavailableSchema.nullable(),
   retrieval: z.enum(["fresh", "reused"]),

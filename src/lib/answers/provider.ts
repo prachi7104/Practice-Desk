@@ -90,7 +90,7 @@ export function answerProvider(ledger: Ledger, send: typeof fetch = fetch): { mo
       try {
         const text = candidate.content?.parts.filter((part) => !part.thought).map((part) => part.text ?? "").join("") ?? "";
         const value = generatedSchema.parse(JSON.parse(text));
-        await report("ok", usage);
+        await report("schema_valid", usage);
         return { value };
       } catch (error) {
         if (!(error instanceof SyntaxError || error instanceof z.ZodError)) throw error;

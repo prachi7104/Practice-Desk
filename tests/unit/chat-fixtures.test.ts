@@ -13,7 +13,7 @@ import { readAnswer } from "@/lib/processing/vision";
 import { assembleEvidence } from "@/lib/retrieval/assemble";
 import { candidateSchema, snapshotSchema, type Evidence } from "@/lib/retrieval/evidence";
 import { queryTerms, requestedParties, wantsDeadline, wantsIdentifiers } from "@/lib/retrieval/query";
-import { validateAnswer } from "@/lib/answers/grounding";
+import { eligibleExcerpts, validateAnswer } from "@/lib/answers/grounding";
 
 const url = process.env.PHASE4_TEST_DATABASE;
 const fixtureRoot = process.env.FIXTURES_DIR;
@@ -148,11 +148,7 @@ it.runIf(!!url && !!fixtureRoot && !!savedOcr)("retrieves real UBI fixture evide
     expect(seller?.filename).toBe("01_steel_distributor_invoice.pdf");
     expect(maker?.filename).toBe("01_steel_distributor_invoice.pdf");
     expect(registration?.filename).toBe("03_manufacturer_registration_scan.pdf");
-    const generated = { status: "answered", uncertainty: null, claims: [{
-      text: "The manufacturer Arcbeam Rolling Works has GSTIN 05DEMOX0105A1ZX.",
-      parties: [{ name: "Arcbeam Rolling Works", role: "manufacturer", gstin: "05DEMOX0105A1ZX" }],
-      sources: [maker!, registration!].map(({ id, text }) => ({ evidenceId: id, quote: text })),
-    }] };
+    const generated = { selections: [{ kind: "fact", evidenceId: registration!.id, wording: null, roleEvidenceId: maker!.id }] };
     expect(validateAnswer(generated, meridian, "What GSTIN belongs to the manufacturer?")?.answer.status).toBe("answered");
 
     const invoice = retrieve("meridian", "Which invoice has reference RM-071?", files.get("01_steel_distributor_invoice.pdf"));
@@ -182,13 +178,20 @@ it.runIf(!!url && !!fixtureRoot && !!savedOcr)("retrieves real UBI fixture evide
         const notice = ranked.find(({ filename, text }) => filename.includes("service_notice")
           && /does not\s+change or state the filing deadline/i.test(text));
         expect(notice).toBeDefined();
-        const answer = validateAnswer({ status: "answered", uncertainty: null, claims: [
-          { text: "The remedy request must be received within 14 calendar days after the scheduled delivery date.",
-            parties: [], sources: [{ evidenceId: ranked[operative]!.id, quote: "within 14 calendar days after the scheduled delivery date" }] },
-          { text: "The service notice does not state the filing deadline.",
-            parties: [], sources: [{ evidenceId: notice!.id, quote: "does not change or state the filing deadline" }] },
+        const rule = ranked[operative]!;
+        const policy = eligibleExcerpts(rule).filter((sentence) => /14 calendar days|overrides the standard/i.test(sentence));
+        const noticeWording = eligibleExcerpts(notice!).filter((sentence) => /does not change or state/i.test(sentence));
+        expect(policy).toHaveLength(2);
+        expect(noticeWording).toHaveLength(1);
+        const answer = validateAnswer({ selections: [
+          ...policy.map((wording) => ({ kind: "excerpt", evidenceId: rule.id, wording, roleEvidenceId: null })),
+          ...noticeWording.map((wording) => ({ kind: "excerpt", evidenceId: notice!.id, wording, roleEvidenceId: null })),
         ] }, ranked, question);
-        expect(answer?.answer.status).toBe("answered");
+        expect(answer?.answer).toMatchObject({ status: "answered", claims: expect.arrayContaining([
+          expect.objectContaining({ text: expect.stringContaining("scheduled delivery date") }),
+          expect.objectContaining({ text: expect.stringContaining("overrides the standard") }),
+          expect.objectContaining({ text: expect.stringContaining("does not change or state") }),
+        ]) });
       }
     }
 
@@ -203,6 +206,12 @@ it.runIf(!!url && !!fixtureRoot && !!savedOcr)("retrieves real UBI fixture evide
 
     const args = scope("cedar");
     const snapshot = open(args).snapshot;
+    for (const invalid of ["null", "'null'::jsonb", "'{}'::jsonb", "'[]'::jsonb"]) {
+      expect(() => rpc("chat_retrieve", [args, invalid, "array['deadline']", "array[]::text[]", "array[]::text[]",
+        "array[]::text[]", "true", "false"].join(","))).toThrow(/invalid_chat_snapshot/);
+      expect(() => rpc("chat_finish", [args, invalid, "'key'", "'answer-key'", "'question'", "'{}'::jsonb",
+        "null", "null"].join(","))).toThrow(/invalid_chat_snapshot/);
+    }
     const result = json({ status: "answered" });
     const persist = (version: unknown) => rpc("chat_finish",
       `${args},${json(version)},'${cacheKey}','answer-v1','A question',${result},${json([])},${json({ status: "answered" })}`);

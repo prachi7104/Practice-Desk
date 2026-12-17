@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { WorkspaceAccess } from "@/lib/auth/guards";
-import { ANSWER_VERSION, generatedSchema } from "@/lib/answers/grounding";
+import { ANSWER_VERSION, renderedAnswerSchema } from "@/lib/answers/grounding";
 import { RETRIEVAL_VERSION, candidateSchema, evidenceSchema, snapshotSchema, MAX_EVIDENCE } from "@/lib/retrieval/evidence";
 import { normalizeQuestion, queryTerms, requestedParties, wantsDeadline, wantsIdentifiers } from "@/lib/retrieval/query";
 import { createAdminSupabase } from "@/lib/supabase/admin";
@@ -29,7 +29,7 @@ type ChatDatabase = Omit<Database, "public"> & {
 };
 
 const cacheSchema = z.strictObject({
-  snapshot: snapshotSchema, evidence: z.array(evidenceSchema).max(MAX_EVIDENCE).nullable(), answer: generatedSchema.nullable(),
+  snapshot: snapshotSchema, evidence: z.array(evidenceSchema).max(MAX_EVIDENCE).nullable(), answer: renderedAnswerSchema.nullable(),
 });
 const hash = (values: unknown[]) => createHash("sha256").update(JSON.stringify(values)).digest("hex");
 
@@ -44,17 +44,29 @@ export function chatStore(access: WorkspaceAccess) {
     },
     async finish(call, report) {
       const none = null as unknown as number;
-      await db.rpc("finish_model_call", {
-        p_call: call, p_outcome: report.outcome, p_ms: report.ms,
-        p_status: report.status ?? none, p_tokens_in: report.tokensIn ?? none, p_tokens_out: report.tokensOut ?? none,
-        p_retry_seconds: report.retrySeconds ?? none,
-      });
+      try {
+        const { error } = await db.rpc("finish_model_call", {
+          p_call: call, p_outcome: report.outcome, p_ms: report.ms,
+          p_status: report.status ?? none, p_tokens_in: report.tokensIn ?? none, p_tokens_out: report.tokensOut ?? none,
+          p_retry_seconds: report.retrySeconds ?? none,
+        });
+        if (error) console.error("chat_model_ledger_completion_failed", { outcome: report.outcome, code: error.code });
+      } catch {
+        // The reservation already counts. Never retry the provider to fill in a missing ledger outcome.
+        console.error("chat_model_ledger_completion_failed", { outcome: report.outcome });
+      }
     },
   };
   return {
     ledger,
     async history() {
-      return z.array(messageSchema).max(20).parse(unwrap(await db.rpc("chat_history", workspace)));
+      const rows = z.array(messageSchema.extend({ result: z.unknown() })).max(20)
+        .parse(unwrap(await db.rpc("chat_history", workspace)));
+      return rows.map(({ result, ...message }) => ({
+        ...message,
+        result: typeof result === "object" && result !== null && "answerVersion" in result && result.answerVersion === ANSWER_VERSION
+          ? messageSchema.shape.result.safeParse(result).data ?? null : null,
+      }));
     },
     forQuestion(question: string, documentId: string | null, model: string): Omit<ChatDependencies, "generate"> {
       const scope = { ...workspace, p_document: documentId };

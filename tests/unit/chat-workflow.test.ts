@@ -12,14 +12,15 @@ const evidence: Candidate = {
 const question = "What is the claim deadline?";
 const answer = {
   status: "answered" as const, uncertainty: null, claims: [
-    { text: evidence.text, sources: [{ evidenceId: evidence.id, quote: evidence.text }], parties: [] },
+    { text: evidence.text, sources: [{ evidenceId: evidence.id, quote: evidence.text }] },
   ],
 };
+const modelResult = { selections: [{ kind: "excerpt", evidenceId: evidence.id, wording: evidence.text, roleEvidenceId: null }] };
 function create() {
   return {
     open: vi.fn<ChatDependencies["open"]>().mockResolvedValue({ snapshot, evidence: null, answer: null }),
     retrieve: vi.fn<ChatDependencies["retrieve"]>().mockResolvedValue([evidence]),
-    generate: vi.fn<ChatDependencies["generate"]>().mockResolvedValue({ value: answer }),
+    generate: vi.fn<ChatDependencies["generate"]>().mockResolvedValue({ value: modelResult }),
     finish: vi.fn<ChatDependencies["finish"]>().mockImplementation(async (_snapshot, result) =>
       ({ id, question, documentId: null, createdAt: "", result })),
   };
@@ -29,6 +30,7 @@ it("marks retrieved and generated results reused without calling either provider
   const deps = create();
   const first = await runChat(question, deps);
   expect(first?.result).toMatchObject({ retrieval: "fresh", generation: "fresh", answer });
+  expect(deps.finish.mock.calls[0]?.at(-1)).toEqual(answer);
   deps.open.mockResolvedValue({ snapshot, evidence: first!.result!.evidence, answer });
   expect((await runChat(question, deps))?.result).toMatchObject({ retrieval: "reused", generation: "reused" });
   expect(deps.generate).toHaveBeenCalledTimes(1);
@@ -42,9 +44,16 @@ it("returns ranked cited evidence and skips answer caching on provider failure",
   expect(deps.finish.mock.calls[0]?.at(-1)).toBeNull();
 });
 
-it("distinguishes unsupported questions from incomplete processing", async () => {
+it("cannot cache an unverifiable generated answer", async () => {
   const deps = create();
-  deps.generate.mockResolvedValue({ value: { status: "not_found", claims: [], uncertainty: null } });
+  deps.generate.mockResolvedValue({ value: { selections: [{ ...modelResult.selections[0], wording: "The claim deadline is 14 minutes." }] } });
+  expect((await runChat(question, deps))?.result).toMatchObject({ status: "unavailable", unavailable: "unverified", answer: null });
+  expect(deps.finish.mock.calls[0]?.at(-1)).toBeNull();
+});
+
+it("requires no searchable evidence before reporting not found", async () => {
+  const deps = create();
+  deps.retrieve.mockResolvedValue([]);
   expect((await runChat("Who signed the contract?", deps))?.result?.status).toBe("not_found");
   deps.open.mockResolvedValue({ snapshot: { ...snapshot, processing: 1 }, evidence: null, answer: null });
   expect((await runChat("Who signed the contract?", deps))?.result?.status).toBe("incomplete");

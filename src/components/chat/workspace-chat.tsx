@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { api, messageOf } from "@/components/app/api";
 import { Button } from "@/components/ui/button";
@@ -21,44 +21,69 @@ export function WorkspaceChat({ workspaceId, documents }: Props) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const active = useRef<AbortController | null>(null);
+  const reading = useRef<AbortController | null>(null);
   const selectedId = documents.some(({ id }) => id === documentId) ? documentId : "";
 
-  useEffect(() => {
+  const refreshHistory = useCallback(async () => {
+    reading.current?.abort();
     const controller = new AbortController();
-    api<{ messages: ChatMessage[] }>(path, "GET", undefined, controller.signal).then(({ messages }) => {
+    reading.current = controller;
+    try {
+      const { messages } = await api<{ messages: ChatMessage[] }>(path, "GET", undefined, controller.signal);
       if (controller.signal.aborted) return;
-      setMessages((current) => {
-        const captured = new Set(current.map(({ id }) => id));
-        return [...messages.filter(({ id }) => !captured.has(id)), ...current].slice(-20);
-      });
+      // The whole result is authoritative, including nulls for superseded answers.
+      setMessages(messages);
       setHistory("ready");
-    }).catch(() => {
+    } catch {
       if (!controller.signal.aborted) setHistory("failed");
-    });
+    } finally {
+      if (reading.current === controller) reading.current = null;
+    }
+  }, [path]);
+
+  const revalidateVisibleHistory = useCallback(() => {
+    if (active.current) return;
+    setHistory("loading");
+    void refreshHistory();
+  }, [refreshHistory]);
+
+  useEffect(() => {
+    const initial = window.setTimeout(() => { void refreshHistory(); }, 0);
+    const onFocus = () => revalidateVisibleHistory();
+    const timer = window.setInterval(() => {
+      if (!document.hidden && !reading.current) void refreshHistory();
+    }, 10_000);
+    window.addEventListener("focus", onFocus);
     return () => {
-      controller.abort();
+      window.clearTimeout(initial);
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+      reading.current?.abort();
       active.current?.abort();
     };
-  }, [path]);
+  }, [refreshHistory, revalidateVisibleHistory]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (active.current || !question.trim()) return;
     const controller = new AbortController();
+    reading.current?.abort();
     active.current = controller;
     setError("");
     setPending(true);
     try {
-      const { message } = await api<{ message: ChatMessage }>(path, "POST",
+      await api<{ message: ChatMessage }>(path, "POST",
         { question, ...(selectedId && { documentId: selectedId }) }, controller.signal);
       if (controller.signal.aborted) return;
-      setMessages((current) => [...current, message].slice(-20));
       setQuestion("");
     } catch (error) {
       if (!controller.signal.aborted) setError(messageOf(error));
     } finally {
-      if (!controller.signal.aborted) setPending(false);
       if (active.current === controller) active.current = null;
+      if (!controller.signal.aborted) {
+        setPending(false);
+        revalidateVisibleHistory();
+      }
     }
   }
 
@@ -73,7 +98,7 @@ export function WorkspaceChat({ workspaceId, documents }: Props) {
               <option value="">All Ready documents</option>
               {documents.map(({ id, filename }) => <option key={id} value={id}>{filename}</option>)}
             </select>
-            <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => router.refresh()}>Refresh documents</Button>
+            <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => { revalidateVisibleHistory(); router.refresh(); }}>Refresh documents</Button>
           </div>
         </div>
         <div className="space-y-2">
@@ -103,9 +128,16 @@ export function WorkspaceChat({ workspaceId, documents }: Props) {
                   ? documents.find(({ id }) => id === message.documentId)?.filename ?? "Selected document"
                   : "All Ready documents"}</p>
               </div>
-              {message.result
+              {history === "ready" && (message.result
                 ? <ChatAnswer workspaceId={workspaceId} result={message.result} />
-                : <p className="text-sm text-muted-foreground">The document index has changed. Ask again to see current evidence.</p>}
+                : <div className="space-y-2 text-sm text-muted-foreground">
+                    <p>This answer is superseded. Ask again to see current evidence.</p>
+                    <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => {
+                      setQuestion(message.question);
+                      setDocumentId(message.documentId ?? "");
+                      document.getElementById("chat-question")?.focus();
+                    }}>Use this question</Button>
+                  </div>)}
             </li>
           ))}
         </ol>
