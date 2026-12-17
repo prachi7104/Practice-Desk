@@ -613,6 +613,50 @@ export type Database = {
           rejection: string
         }[]
       }
+      chat_finish: {
+        Args: {
+          p_actor: string
+          p_answer_key: string
+          p_cache_answer: Json
+          p_cache_evidence: Json
+          p_document: string
+          p_key: string
+          p_question: string
+          p_result: Json
+          p_snapshot: Json
+          p_workspace: string
+        }
+        Returns: Json
+      }
+      chat_history: {
+        Args: { p_actor: string; p_workspace: string }
+        Returns: Json
+      }
+      chat_read_cache: {
+        Args: {
+          p_actor: string
+          p_answer_key: string
+          p_document: string
+          p_key: string
+          p_workspace: string
+        }
+        Returns: Json
+      }
+      chat_retrieve: {
+        Args: {
+          p_actor: string
+          p_direct: string[]
+          p_document: string
+          p_exact: string[]
+          p_expanded: string[]
+          p_identifiers: boolean
+          p_roles: string[]
+          p_snapshot: Json
+          p_temporal: boolean
+          p_workspace: string
+        }
+        Returns: Json
+      }
       claim_cleanup: {
         Args: { p_limit: number }
         Returns: {

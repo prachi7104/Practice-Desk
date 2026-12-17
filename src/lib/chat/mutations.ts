@@ -17,9 +17,12 @@ type Workspace = { p_actor: string; p_workspace: string };
 type Scope = Workspace & { p_document: string | null };
 type Cache = Scope & { p_key: string; p_answer_key: string };
 type JsonFunction<Args> = { Args: Args; Returns: Json };
+// The generated types can't say that p_document may be null (null means every Ready document), so these
+// four replace their generated entries rather than add to them.
+type ChatFunctions = "chat_history" | "chat_read_cache" | "chat_retrieve" | "chat_finish";
 type ChatDatabase = Omit<Database, "public"> & {
   public: Omit<Database["public"], "Functions"> & {
-    Functions: Database["public"]["Functions"] & {
+    Functions: Omit<Database["public"]["Functions"], ChatFunctions> & {
       chat_history: JsonFunction<Workspace>;
       chat_read_cache: JsonFunction<Cache>;
       chat_retrieve: JsonFunction<Scope & { p_snapshot: Json; p_direct: string[]; p_expanded: string[]; p_exact: string[]; p_roles: string[]; p_temporal: boolean; p_identifiers: boolean }>;
