@@ -43,7 +43,7 @@ try {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL("**/firms");
   await page.goto(local + "/w/" + cedar + "/chat");
-  const exchange = page.locator("section ol > li").filter({ has: page.getByRole("heading", { name: question }) }).first();
+  const exchange = page.getByRole("region", { name: "Selected question" }).filter({ has: page.getByRole("heading", { name: question }) });
   const citation = exchange.getByRole("link", { name: /vendor agreement/ }).first();
   await citation.waitFor();
   const href = await citation.getAttribute("href");

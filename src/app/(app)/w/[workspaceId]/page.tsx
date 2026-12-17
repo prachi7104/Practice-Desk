@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AppHeader } from "@/components/app/app-header";
+import { AppShell } from "@/components/app/app-shell";
 import { DocumentManager } from "@/components/app/document-manager";
+import { WorkspaceSwitcher } from "@/components/app/workspace-switcher";
 import { requireUser, requireWorkspace, STAFF } from "@/lib/auth/guards";
 import { guardPage } from "@/lib/auth/page";
 import { listDocuments } from "@/lib/documents/queries";
@@ -12,23 +13,28 @@ export const metadata: Metadata = { title: "Documents" };
 
 export default async function WorkspacePage({ params }: PageProps<"/w/[workspaceId]">) {
   const { workspaceId } = await params;
-  // Access is settled before anything is sent. A loading.tsx here would start a 200 response first.
+  // Settle access before sending a loading state or any markup.
   const { firm, workspace, role } = await guardPage(() => requireWorkspace(workspaceId));
   const [user, workspaces] = await Promise.all([requireUser(), listWorkspaces(firm.id)]);
   return (
-    <>
-      <AppHeader email={user.email} firm={firm} role={role} workspaces={workspaces} workspace={workspace} />
-      {/* Keyed by workspace, so switching clients discards every piece of client-side state below. */}
-      <main key={workspace.id} className="mx-auto max-w-5xl space-y-8 px-6 py-10">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h1 className="text-2xl font-semibold">{workspace.name}</h1>
-          <Link href={`/w/${workspace.id}/chat`} className="text-sm font-medium underline underline-offset-4">Ask your documents</Link>
+    <AppShell email={user.email} firm={firm} role={role} workspaces={workspaces} workspace={workspace} active="documents">
+      <main key={workspace.id} className="mx-auto w-full max-w-[100rem] min-w-0 space-y-5 px-4 py-5 sm:px-6 lg:space-y-6 lg:px-8 lg:py-8">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <nav aria-label="Breadcrumb" className="text-sm text-[var(--pd-muted)]">
+            <Link href={`/firms/${firm.id}`} className="hover:underline">Clients</Link> / {workspace.name} / <span aria-current="page">Documents</span>
+          </nav>
+          <WorkspaceSwitcher workspaces={workspaces} activeId={workspace.id}
+            className="min-h-10 max-w-full min-w-44 border-[var(--pd-border)] bg-[var(--pd-white)] px-3 text-[var(--pd-text)]" />
         </div>
-        <Suspense fallback={<p role="status" className="text-muted-foreground">Loading documents…</p>}>
+        <header className="space-y-1">
+          <h1 className="pd-title">Documents</h1>
+          <p className="text-sm text-[var(--pd-muted)] sm:text-base">Manage and review client paperwork.</p>
+        </header>
+        <Suspense fallback={<p role="status" className="pd-surface p-5 text-sm text-[var(--pd-muted)]">Loading documents…</p>}>
           <Documents workspace={workspace} canRetry={STAFF.includes(role)} />
         </Suspense>
       </main>
-    </>
+    </AppShell>
   );
 }
 

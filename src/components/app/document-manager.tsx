@@ -1,21 +1,25 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowUp, X } from "lucide-react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { describeStatus, type DocumentView } from "@/lib/documents/view";
+import { summarizeDocuments } from "@/lib/documents/summary";
+import type { DocumentView } from "@/lib/documents/view";
 import { api, messageOf } from "./api";
 import { watchDocuments, type FeedProblem } from "./document-feed";
+import { MetricCard } from "./document-metrics";
+import { DocumentsTable } from "./documents-table";
 import { checkFile, MAX_BATCH, runBatch, uploadFile } from "./upload";
 
-type Upload = { key: string; name: string; state: "waiting" | "sending" | "checking" | "done" | "failed"; share: number; note: string | null };
+type Upload = {
+  key: string;
+  name: string;
+  state: "waiting" | "sending" | "checking" | "done" | "failed" | "cancelled";
+  share: number;
+  note: string | null;
+};
 
-const BADGE = { ready: "default", failed: "destructive", queued: "outline", processing: "secondary" } as const;
-const PICKER = "block w-full max-w-md cursor-pointer rounded-md border bg-background text-sm file:mr-3 file:border-0 file:bg-muted file:px-3 file:py-2 file:font-medium";
-
-/** Mount with a key of the workspace id: switching clients then throws away everything held here. */
+/** Mount with a key of the workspace id: switching clients then discards everything held here. */
 export function DocumentManager({ workspaceId, workspaceName, canRetry, initial }: {
   workspaceId: string; workspaceName: string; canRetry: boolean; initial: DocumentView[];
 }) {
@@ -26,83 +30,126 @@ export function DocumentManager({ workspaceId, workspaceName, canRetry, initial 
   const [retrying, setRetrying] = useState<string | null>(null);
   const feed = useRef<ReturnType<typeof watchDocuments> | null>(null);
   const session = useRef<AbortController | null>(null);
+  const transfers = useRef(new Map<string, AbortController>());
 
   useEffect(() => {
     const controller = (session.current = new AbortController());
+    const running = transfers.current;
     const watcher = (feed.current = watchDocuments({
       load: async (signal) => (await api<{ documents: DocumentView[] }>(`/api/workspaces/${workspaceId}/documents`, "GET", undefined, signal)).documents,
       show: setDocuments,
-      report: setProblem,
+      report: (nextProblem) => {
+        if (nextProblem === "gone") {
+          controller.abort();
+          for (const transfer of running.values()) transfer.abort();
+        }
+        setProblem(nextProblem);
+      },
       isHidden: () => document.hidden,
     }));
     const onVisible = () => { if (!document.hidden) void watcher.refresh(); };
     document.addEventListener("visibilitychange", onVisible);
-    void watcher.refresh(); // always once: after Back, `initial` can be an old copy of the page
+    void watcher.refresh(); // Back can restore an older copy of the list.
     return () => {
-      controller.abort(); // also cancels uploads still being sent
+      controller.abort();
+      for (const transfer of running.values()) transfer.abort();
+      running.clear();
       watcher.stop();
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [workspaceId]);
 
   async function add(files: File[]) {
+    const scope = session.current?.signal;
+    if (!scope || scope.aborted) return;
     setError(null);
     if (files.length > MAX_BATCH) return setError(`Choose up to ${MAX_BATCH} files at a time.`);
-    const { signal } = session.current!;
-    const batch = files.map((file) => ({ file, key: crypto.randomUUID() }));
+    const batch = files.map((file) => {
+      const key = crypto.randomUUID();
+      const controller = new AbortController();
+      transfers.current.set(key, controller);
+      return { file, key, controller };
+    });
     const change = (key: string, patch: Partial<Upload>) => {
-      if (!signal.aborted) setUploads((all) => all.map((upload) => (upload.key === key ? { ...upload, ...patch } : upload)));
+      if (!scope.aborted) setUploads((all) => all.map((upload) => (upload.key === key ? { ...upload, ...patch } : upload)));
     };
     setUploads((all) => [...batch.map(({ file, key }) => ({ key, name: file.name, state: "waiting" as const, share: 0, note: null })), ...all.filter(inProgress)]);
 
-    await runBatch(batch.map(({ file, key }) => async () => {
-      if (signal.aborted) return;
-      const checked = checkFile(file);
-      if ("problem" in checked) return change(key, { state: "failed", note: checked.problem });
-      change(key, { state: "sending" });
+    await runBatch(batch.map(({ file, key, controller }) => async () => {
+      const { signal } = controller;
       try {
-        const { duplicate, document } = await uploadFile(workspaceId, file, checked.mediaType, signal, (share) => change(key, { share, state: share < 1 ? "sending" : "checking" }));
-        change(key, { state: "done", note: duplicate ? duplicateNote(document, canRetry) : "Uploaded" });
-        if (!signal.aborted) void feed.current?.refresh();
+        if (scope.aborted || signal.aborted) return;
+        const checked = checkFile(file);
+        if ("problem" in checked) return change(key, { state: "failed", note: checked.problem });
+        change(key, { state: "sending" });
+        const { duplicate, document } = await uploadFile(workspaceId, file, checked.mediaType, signal, (share) => {
+          if (!signal.aborted) change(key, { share, state: share < 1 ? "sending" : "checking" });
+        });
+        if (!signal.aborted) change(key, { state: "done", note: duplicate ? duplicateNote(document, canRetry) : "Uploaded" });
+        if (!scope.aborted) void feed.current?.refresh();
       } catch (error) {
-        change(key, { state: "failed", note: messageOf(error) });
+        if (!signal.aborted) change(key, { state: "failed", note: messageOf(error) });
+      } finally {
+        transfers.current.delete(key);
       }
     }));
   }
 
+  function cancel(key: string) {
+    const transfer = transfers.current.get(key);
+    if (!transfer) return;
+    transfer.abort();
+    setUploads((all) => all.map((upload) => upload.key === key ? { ...upload, state: "cancelled" } : upload));
+  }
+
   async function retry(id: string) {
+    const signal = session.current?.signal;
+    if (!signal || signal.aborted || retrying) return;
     setRetrying(id);
     setError(null);
     try {
-      await api(`/api/documents/${id}/retry`, "POST");
+      await api(`/api/documents/${id}/retry`, "POST", undefined, signal);
     } catch (error) {
-      setError(messageOf(error));
+      if (!signal.aborted) setError(messageOf(error));
+    } finally {
+      if (!signal.aborted) {
+        setRetrying(null);
+        void feed.current?.refresh();
+      }
     }
-    setRetrying(null);
-    void feed.current?.refresh();
   }
 
+  if (problem === "gone") {
+    return <p role="alert" className="pd-surface p-5">You can no longer open this client. Ask the practice if you think that&apos;s a mistake.</p>;
+  }
+
+  const summary = summarizeDocuments(documents);
   return (
-    <div className="space-y-8">
-      <section className="space-y-3">
-        <label htmlFor="files" className="font-medium">Add documents to {workspaceName}</label>
-        <input
-          id="files" type="file" multiple accept=".pdf,.png,.jpg,.jpeg" aria-describedby="files-help" className={PICKER}
-          onChange={(event) => { const files = [...(event.target.files ?? [])]; event.target.value = ""; if (files.length) void add(files); }}
-        />
-        <p id="files-help" className="text-sm text-muted-foreground">
-          PDF, PNG or JPEG. Up to 10 MB and 60 pages each, {MAX_BATCH} files at a time. Scans and photos take longer to read.
-        </p>
+    <div className="space-y-5 lg:space-y-6">
+      <dl aria-label="Document totals" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <MetricCard label="Total" value={summary.total} labelFirst />
+        <MetricCard label="Ready" value={summary.ready} labelFirst tone="blue" />
+        <MetricCard label="Processing" value={summary.processing} labelFirst tone="neutral" detail="Includes queued and waiting" />
+        <MetricCard label="Failed" value={summary.failed} labelFirst tone="warning" />
+      </dl>
+
+      <section aria-labelledby="upload-heading" className="space-y-3">
+        <UploadDropzone workspaceName={workspaceName} add={(files) => void add(files)} />
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {uploads.length > 0 && (
-          <div className="rounded-lg border bg-background p-4 text-sm">
-            {uploads.some(inProgress) && <p className="mb-2 text-muted-foreground">Stay on this page until the uploads finish.</p>}
+          <div className="pd-surface p-4 text-sm">
+            {uploads.some(inProgress) && <p className="mb-2 text-[var(--pd-muted)]">Stay on this page until the uploads finish.</p>}
             <ul className="space-y-2" aria-live="polite">
               {uploads.map((upload) => (
                 <li key={upload.key} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="min-w-0 max-w-full break-all font-medium">{upload.name}</span>
-                  {upload.state === "sending" && <progress value={upload.share} max={1} aria-label={`Uploading ${upload.name}`} className="h-2 w-32" />}
-                  <span className={upload.state === "failed" ? "text-destructive" : "text-muted-foreground"}>{uploadText(upload)}</span>
+                  <span className="min-w-0 max-w-full font-medium wrap-anywhere">{upload.name}</span>
+                  {upload.state === "sending" && <progress value={upload.share} max={1} aria-label={`Uploading ${upload.name}`} className="h-2 w-28 accent-[var(--pd-graphic)]" />}
+                  <span className={upload.state === "failed" ? "text-destructive" : "text-[var(--pd-muted)]"}>{uploadText(upload)}</span>
+                  {(upload.state === "waiting" || upload.state === "sending") && (
+                    <Button variant="ghost" size="icon-sm" aria-label={`Cancel upload of ${upload.name}`} onClick={() => cancel(upload.key)}>
+                      <X aria-hidden="true" />
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -110,59 +157,62 @@ export function DocumentManager({ workspaceId, workspaceName, canRetry, initial 
         )}
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Documents</h2>
-        {problem === "stale" && <p role="alert" className="text-sm text-destructive">Couldn&apos;t check for updates. What you see may be out of date.</p>}
-        {problem === "gone" ? (
-          <p role="alert">You can no longer open this client. Ask the practice if you think that&apos;s a mistake.</p>
-        ) : documents.length === 0 ? (
-          <p className="text-muted-foreground">No documents yet. Choose files above to add the first ones.</p>
-        ) : (
-          <div className="rounded-lg border bg-background">
-            <Table>
-              <TableHeader><TableRow><TableHead>File</TableHead><TableHead>Status</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
-              <TableBody>
-                {documents.map((document) => {
-                  const { label, detail } = describeStatus(document);
-                  return (
-                    <TableRow key={document.id}>
-                      <TableCell className="min-w-28 max-w-72 whitespace-normal align-top font-medium wrap-anywhere">
-                        {document.status === "ready"
-                          ? <Link href={`/w/${workspaceId}/documents/${document.id}`} className="underline-offset-4 hover:underline">{document.filename}</Link>
-                          : document.filename}
-                      </TableCell>
-                      <TableCell className="whitespace-normal align-top">
-                        <Badge variant={BADGE[document.status]}>{label}</Badge>
-                        {document.status === "ready" && document.reviewCount > 0 && <Badge variant="outline" className="ml-2">{document.reviewCount} to check</Badge>}
-                        {detail && <p className="mt-1 max-w-md text-muted-foreground">{detail}</p>}
-                        {document.status === "processing" && document.pageCount !== null && (
-                          <progress value={document.pagesDone} max={document.pageCount} aria-label={`Pages read in ${document.filename}`} className="mt-1 h-2 w-40" />
-                        )}
-                      </TableCell>
-                      <TableCell className="space-x-4 text-right align-top">
-                        {document.status === "failed" && canRetry && (
-                          <Button variant="outline" size="sm" disabled={retrying !== null} onClick={() => void retry(document.id)} aria-label={`Retry ${document.filename}`}>Retry</Button>
-                        )}
-                        <a href={`/api/documents/${document.id}/source`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4" aria-label={`Open original of ${document.filename}`}>Open original</a>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </section>
+      {problem === "stale" && <p role="status" className="text-sm text-[var(--pd-warning-text)]">Couldn&apos;t check for updates. What you see may be out of date.</p>}
+      <DocumentsTable documents={documents} workspaceId={workspaceId} canRetry={canRetry} retrying={retrying} onRetry={(id) => void retry(id)} />
     </div>
   );
 }
 
-const inProgress = (upload: Upload) => upload.state !== "done" && upload.state !== "failed";
+function UploadDropzone({ workspaceName, add }: { workspaceName: string; add: (files: File[]) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+
+  function acceptDrop(event: DragEvent<HTMLElement>) {
+    event.preventDefault();
+    setDragging(false);
+    const files = [...event.dataTransfer.files];
+    if (files.length) add(files);
+  }
+
+  return (
+    <div
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+      }}
+      onDrop={acceptDrop}
+      className={`flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[var(--pd-radius-card)] border-2 border-dashed border-[var(--pd-graphic)] p-4 transition-colors sm:flex-nowrap sm:p-5 ${dragging ? "bg-[var(--pd-evidence)]" : "bg-[var(--pd-soft)]"}`}
+    >
+      <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--pd-soft-blue)] sm:size-13">
+        <ArrowUp size={27} strokeWidth={2.4} />
+      </span>
+      <div className="min-w-0 flex-1 space-y-1">
+        <h2 id="upload-heading" className="font-display text-base font-bold sm:text-lg">Drop documents here</h2>
+        <p id="files-help" className="text-xs text-[var(--pd-muted)] sm:text-sm">PDF, PNG or JPEG · Up to 10 MB and 60 pages per file · {MAX_BATCH} at a time</p>
+        <p className="text-xs text-[var(--pd-muted)]">Use shareable or synthetic documents only.</p>
+      </div>
+      <input
+        ref={input} id="files" type="file" multiple accept=".pdf,.png,.jpg,.jpeg"
+        aria-label={`Add documents to ${workspaceName}`} aria-describedby="files-help" hidden
+        onChange={(event) => { const files = [...(event.target.files ?? [])]; event.target.value = ""; if (files.length) add(files); }}
+      />
+      <Button size="lg" className="min-h-10 px-4 max-[390px]:w-full" onClick={() => input.current?.click()}>Browse files</Button>
+    </div>
+  );
+}
+
+const inProgress = (upload: Upload) => upload.state === "waiting" || upload.state === "sending" || upload.state === "checking";
 
 function uploadText({ state, note }: Upload) {
   if (state === "waiting") return "Waiting";
   if (state === "sending") return "Uploading";
   if (state === "checking") return "Checking the file";
+  if (state === "cancelled") return "Cancelled";
   return note;
 }
 

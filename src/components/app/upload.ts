@@ -24,6 +24,7 @@ export async function uploadFile(workspaceId: string, file: File, mediaType: str
   const { uploadId, uploadUrl } = await api<{ uploadId: string; uploadUrl: string }>(`${base}/init`, "POST", { filename: file.name, mediaType, size: file.size }, signal);
   let sent = false;
   try {
+    signal.throwIfAborted();
     await send(uploadUrl, file, mediaType, signal, onProgress);
     sent = true;
     for (let attempt = 1; ; attempt += 1) {

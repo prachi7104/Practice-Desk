@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { connection } from "next/server";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const geist = localFont({ src: "./fonts/geist-latin.woff2", variable: "--font-interface", weight: "100 900", display: "swap" });
+const mono = localFont({ src: "./fonts/geist-mono-latin.woff2", variable: "--font-geist-mono", weight: "100 900", display: "swap", preload: false });
+const manrope = localFont({ src: "./fonts/Manrope.ttf", variable: "--font-manrope", weight: "200 800", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Practice Desk", template: "%s · Practice Desk" },
@@ -13,11 +14,11 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // Every page must render per request: a prebuilt page cannot carry the nonce its scripts need.
+  // Pages render per request so scripts receive their CSP nonce.
   await connection();
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full bg-background antialiased`}>
-      <body className="min-h-full bg-muted/30">{children}</body>
+    <html lang="en" className={`${geist.variable} ${mono.variable} ${manrope.variable} antialiased`}>
+      <body>{children}</body>
     </html>
   );
 }

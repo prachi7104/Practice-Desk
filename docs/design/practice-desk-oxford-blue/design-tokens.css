@@ -1,0 +1,33 @@
+/* Approved Oxford Blue palette. Reference tokens only: integrate into existing theme. */
+:root {
+  --pd-navy: #18243D;
+  --pd-accent: #C4D4FF;
+  --pd-canvas: #F4F5FA;
+  --pd-soft-blue: #E0E6F5;
+  --pd-raised-navy: #293955;
+  --pd-text: #18243D;
+  --pd-muted: #626F85;
+  --pd-secondary-blue: #B0C2E5;
+  --pd-border: #D9DFEA;
+  --pd-neutral: #E6EAF3;
+  --pd-warning: #F2D9B8;
+  --pd-white: #FFFFFF;
+  --pd-nav-text: #E1E8F8;
+  --pd-nav-muted: #BFCBE0;
+  --pd-graphic: #5577AD;
+  --pd-evidence: #DCE5FF;
+  --pd-viewer: #DFE4EE;
+  --pd-soft: #EDF0F7;
+  --pd-warning-soft: #FCF4E8;
+  --pd-warning-text: #80541F;
+  --pd-warning-border: #E9D5B8;
+  --pd-warning-highlight-border: #C29145;
+  /* Semantic exceptions for accessible, truthful status indications. */
+  --pd-error-text: #9B2727;
+  --pd-error-surface: #FCE9E9;
+  --pd-focus: #5577AD;
+  --pd-radius-card: 12px;
+  --pd-radius-input: 8px;
+  --pd-radius-pill: 9999px;
+  --pd-motion-duration: 160ms;
+}

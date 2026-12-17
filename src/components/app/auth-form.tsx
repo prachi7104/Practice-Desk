@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,45 +22,59 @@ export function AuthForm({ mode, toInvite }: { mode: "signin" | "signup"; toInvi
   const signup = mode === "signup";
 
   async function submit(form: FormData) {
+    if (pending) return;
     setPending(true);
     setError(null);
     const email = String(form.get("email")).trim();
     const password = String(form.get("password"));
-    const { auth } = createBrowserSupabase();
-    const { error } = signup
-      ? await auth.signUp({ email, password, options: { data: { display_name: String(form.get("name")).trim() } } })
-      : await auth.signInWithPassword({ email, password });
-    if (error) {
-      setError(AUTH_MESSAGES[error.code ?? ""] ?? "That didn't work. Check your details and try again.");
+    try {
+      const { auth } = createBrowserSupabase();
+      const { error } = signup
+        ? await auth.signUp({ email, password, options: { data: { display_name: String(form.get("name")).trim() } } })
+        : await auth.signInWithPassword({ email, password });
+      if (error) {
+        setError(AUTH_MESSAGES[error.code ?? ""] ?? "That didn't work. Check your details and try again.");
+        setPending(false);
+        return;
+      }
+      leaveTo(toInvite ? "/invite" : "/firms");
+    } catch {
+      setError("We couldn't connect. Try again in a moment.");
       setPending(false);
-      return;
     }
-    leaveTo(toInvite ? "/invite" : "/firms");
   }
 
   return (
-    <form method="post" onSubmit={(event) => { event.preventDefault(); void submit(new FormData(event.currentTarget)); }} className="space-y-4">
-      <h1 className="text-2xl font-semibold">{signup ? "Create an account" : "Sign in"}</h1>
+    <form method="post" onSubmit={(event) => { event.preventDefault(); void submit(new FormData(event.currentTarget)); }}
+      className="pd-auth-form" aria-busy={pending}>
+      <div className="pd-auth-heading">
+        <h1 className="font-display">{signup ? "Create an account." : "Welcome back."}</h1>
+        <p>{signup ? "Set up your accounting workspace." : "Sign in to your accounting workspace."}</p>
+      </div>
       {signup && (
-        <div className="space-y-1.5">
+        <div className="pd-auth-field">
           <Label htmlFor="name">Your name</Label>
           <Input id="name" name="name" autoComplete="name" required maxLength={80} />
         </div>
       )}
-      <div className="space-y-1.5">
-        <Label htmlFor="email">Email</Label>
-        <Input id="email" name="email" type="email" autoComplete="email" required />
+      <div className="pd-auth-field">
+        <Label htmlFor="email">Email address</Label>
+        <Input id="email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
       </div>
-      <div className="space-y-1.5">
+      <div className="pd-auth-field">
         <Label htmlFor="password">Password</Label>
-        <Input id="password" name="password" type="password" autoComplete={signup ? "new-password" : "current-password"} required minLength={signup ? 10 : undefined} />
-        {signup && <p className="text-sm text-muted-foreground">At least 10 characters.</p>}
+        <Input id="password" name="password" type="password" autoComplete={signup ? "new-password" : "current-password"} required
+          aria-describedby={signup ? "password-hint" : undefined} minLength={signup ? 10 : undefined} />
+        {signup && <p id="password-hint" className="text-sm text-muted-foreground">At least 10 characters.</p>}
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <Button type="submit" disabled={pending} className="w-full">{signup ? "Create account" : "Sign in"}</Button>
-      <p className="text-sm text-muted-foreground">
-        {signup ? "Already have an account? " : "New here? "}
-        <Link href={`/${signup ? "signin" : "signup"}${toInvite ? "?next=invite" : ""}`} className="underline underline-offset-4">
+      <Button type="submit" disabled={pending} className="pd-auth-submit">
+        {pending ? signup ? "Creating account…" : "Signing in…" : signup ? "Create account" : "Sign in"}
+        <ArrowRight aria-hidden data-icon="inline-end" />
+      </Button>
+      <p className="pd-auth-alternate">
+        {signup ? "Already have an account? " : "New to Practice Desk? "}
+        <Link href={(signup ? "/signin" : "/signup") + (toInvite ? "?next=invite" : "")}>
           {signup ? "Sign in" : "Create an account"}
         </Link>
       </p>
