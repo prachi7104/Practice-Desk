@@ -6,9 +6,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Native or worker-loading packages must be required at runtime, not bundled.
   serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist"],
-  // Files PDF.js opens at runtime, which build tracing cannot see. Every route that can start the worker needs them.
+  // Files PDF.js opens at runtime, which build tracing cannot see. Every route that can start the worker, or
+  // draws a page, needs them. tests/unit/tracing.test.ts checks that none is missing.
   outputFileTracingIncludes: Object.fromEntries(
-    ["/api/internal/jobs/run", "/api/workspaces/*/uploads/finalize", "/api/documents/*/retry"].map((route) => [
+    ["/api/internal/jobs/run", "/api/workspaces/*/uploads/finalize", "/api/workspaces/*/uploads/cancel", "/api/documents/*/retry", "/api/documents/*/pages/*/image"].map((route) => [
       route, ["./node_modules/pdfjs-dist/{legacy/build/pdf.worker.mjs,standard_fonts/**,cmaps/**,wasm/**}", "./node_modules/@napi-rs/canvas*/**"],
     ]),
   ),
