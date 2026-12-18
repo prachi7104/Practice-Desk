@@ -1,7 +1,7 @@
 {
- "sourceCommit": "6a016b8",
- "candidateTree": "bf39ac497df86329b6df776fe677d40a70f28d99",
- "fileCount": 375,
+ "sourceCommit": "fb4d0a2",
+ "candidateTree": "b61b7487818588a9062e9888389e914d23c60727",
+ "fileCount": 388,
  "note": "Public candidate built from the private tree at sourceCommit by the sanitization rules. Each file is listed with its SHA-256 as copied; withheld files are listed with the reason. Git line-ending normalisation can make blob ids differ from these hashes.",
  "excluded": [
   {
@@ -417,8 +417,8 @@
   },
   {
    "path": "docs/reports/phase-7-competitive-hardening.md",
-   "bytes": 18530,
-   "sha256": "0600d70d760aa2444c7e4c668a4bd30bf5a9c664deed0ebddb353e70d32f9909"
+   "bytes": 29141,
+   "sha256": "555dcc4a249e97513a164d5dea3284eaa972a104d6557d81647caa1f40c93874"
   },
   {
    "path": "docs/reports/phase-7-screenshots/processing-health-1440.png",
@@ -432,23 +432,23 @@
   },
   {
    "path": "docs/reports/phase-7-source-manifest.json",
-   "bytes": 62477,
-   "sha256": "7663a1e5774cadc0ac21273f97fb9bacfe30a64dc59c13beb571fccfd2f540fd"
+   "bytes": 62824,
+   "sha256": "540c111ed26bf659777fc93d1d38252a233656623cd2554fd871e28c5fc90439"
   },
   {
    "path": "docs/submission/demo-guide.md",
-   "bytes": 12977,
-   "sha256": "fe82a998cebca2b22de4fa3f968589f2b0abe00bc0492bc30b0b7b654760356e"
+   "bytes": 13579,
+   "sha256": "134d5425fd2b045628f45beaac50ce642b5c7ba4f14ddfe2f2419c0fe0890581"
   },
   {
    "path": "docs/submission/evaluation.md",
-   "bytes": 14236,
-   "sha256": "0cda3f05d8d8624d1236d6b0a02fb2a6af0191af1d802e84788bd0a04bb23d06"
+   "bytes": 14714,
+   "sha256": "314d4172053e3453af78871636fe062ac8b247989b29b7f2630a7825a39f7b50"
   },
   {
    "path": "docs/submission/requirements-matrix.md",
-   "bytes": 16343,
-   "sha256": "bc4fe96bfc0da5729a246a687540b258d37d3f9ee39da181a3b9c1cd6c16ece4"
+   "bytes": 16425,
+   "sha256": "f69d48440b29cdac24079c7c958344357728e4f881a7cf32b64838383bbc2afd"
   },
   {
    "path": "eslint.config.mjs",
@@ -481,6 +481,56 @@
    "sha256": "aad3bd3d4a1a3565820a2e961ebbc897e29f52ac650efbd4ff7e271c4bae3d40"
   },
   {
+   "path": "evaluation/heldout/documents.ts",
+   "bytes": 5371,
+   "sha256": "03eec85179dfaf20faa952ddd4801af53b0d79e33c1ddfe4320089325710327d"
+  },
+  {
+   "path": "evaluation/heldout/expected.ts",
+   "bytes": 2135,
+   "sha256": "f0338d121c43c7063a432284970e3a6e1561870dd7740df5a8334daf8f1cb57b"
+  },
+  {
+   "path": "evaluation/heldout/fixtures/h1-registration-certificate.pdf",
+   "bytes": 2757,
+   "sha256": "9a1281dc811ffe2959f44fdf4637359015e3212cd218c649f60c7d0f13124cd4"
+  },
+  {
+   "path": "evaluation/heldout/fixtures/h2-registration-right-aligned.pdf",
+   "bytes": 2209,
+   "sha256": "f9c9cf9efcb7e4e7228d4acf1d34f9c4e10fdfdc9a84308121ed0ee9485d6ddb"
+  },
+  {
+   "path": "evaluation/heldout/fixtures/h3-invoice-header-columns.pdf",
+   "bytes": 4002,
+   "sha256": "4475293af1269488e308066d2665c45b42a1ae33f08e474902e5fb7e34258360"
+  },
+  {
+   "path": "evaluation/heldout/fixtures/h4-invoice-party-panels.pdf",
+   "bytes": 3722,
+   "sha256": "a4cc828d99f6f43c10853928c024f03a4cbd98991ad6098b70d64c2312997715"
+  },
+  {
+   "path": "evaluation/heldout/heldout.test.ts",
+   "bytes": 5588,
+   "sha256": "50038202cd8f2685007c10867b4df464eab7ce8390be574d6f0cd71f4cf5a4aa"
+  },
+  {
+   "path": "evaluation/heldout/README.md",
+   "bytes": 2317,
+   "sha256": "f19d641e719145fee6ff31b8c9adbba8e5cce4012139007f738ee452949650dc"
+  },
+  {
+   "path": "evaluation/heldout/results/before-spatial.md",
+   "bytes": 3978,
+   "sha256": "e8bfccc7b8589f13759ec28269d5d763042f4403c90be4e344b857fd0bccaf77"
+  },
+  {
+   "path": "evaluation/heldout/results/heldout.md",
+   "bytes": 3227,
+   "sha256": "a8797b52abd248c515ebc4e862dfd4dca00682c167f1ec4756596d107e362b03"
+  },
+  {
    "path": "evaluation/live.test.ts",
    "bytes": 4994,
    "sha256": "227f7d80ad09a43705e711fad7a882f808d34b459d0b2764d6d81b17c1bd928b"
@@ -504,6 +554,21 @@
    "path": "evaluation/register-truth.mjs",
    "bytes": 1614,
    "sha256": "8b15262ac37dac9aa2c7b84947e15ef90f06e3a47f2874a8a6d33e3130ab3d84"
+  },
+  {
+   "path": "evaluation/release/fixtures/overlap-delivery-register.pdf",
+   "bytes": 143019,
+   "sha256": "5e5ddcde8d326c74d1e45211510bbcdd54289eba04f8e9b61d665211952c135d"
+  },
+  {
+   "path": "evaluation/release/overlap.test.ts",
+   "bytes": 1057,
+   "sha256": "abe0fcdb7059581a098c6cb0d496f7ab46b3e54649070d2bd698f02502175cda"
+  },
+  {
+   "path": "evaluation/release/overlap.ts",
+   "bytes": 3832,
+   "sha256": "b07f15506e8f35046a6ee2dee9b4edbbc4e12a98cdc56f76f9e0b6e222dc3368"
   },
   {
    "path": "evaluation/results/live.md",
@@ -847,8 +912,8 @@
   },
   {
    "path": "evaluation/unfamiliar/results/unfamiliar.md",
-   "bytes": 5657,
-   "sha256": "8d1d3ed98253f5cc48dd49475c74696da8c1292236e8588ab66e8b804413d850"
+   "bytes": 4855,
+   "sha256": "f08296e07d234bdf0c7f751306f93f5b09c5a6a05b737ff7c999c563448c8995"
   },
   {
    "path": "evaluation/unfamiliar/unfamiliar.test.ts",
@@ -877,8 +942,8 @@
   },
   {
    "path": "package.json",
-   "bytes": 1744,
-   "sha256": "38f59dd6f2e157f7db569b842084264406f23ec1275c6acadd57b61e1a4283ce"
+   "bytes": 1812,
+   "sha256": "863a60631d8099f7f9aed0b8a3248ea12ba2da027efe1ab77aa11b871b731693"
   },
   {
    "path": "README.md",
@@ -897,8 +962,8 @@
   },
   {
    "path": "scripts/verify-release.mjs",
-   "bytes": 19849,
-   "sha256": "e1dcfa43b25b4333e3778ca18cb85322c16b68b5c47da93e933a130cd9195cb8"
+   "bytes": 26554,
+   "sha256": "3445bce5a52822c38a3380e942f04e610974ba3e3b91f7013f462a24db96f41b"
   },
   {
    "path": "scripts/world.ts",
@@ -1337,8 +1402,8 @@
   },
   {
    "path": "src/lib/answers/grounding.ts",
-   "bytes": 11020,
-   "sha256": "ca731df996f80043e671c8b78c05d86b72019acdfa9cf1186f5f1fa277a3c9a3"
+   "bytes": 11257,
+   "sha256": "0b38f11e98364766ab94af78a6172f2ced84a3195eb0d67ab2cc6d68c004e384"
   },
   {
    "path": "src/lib/answers/prompt.ts",
@@ -1437,8 +1502,8 @@
   },
   {
    "path": "src/lib/extraction/extract.ts",
-   "bytes": 20221,
-   "sha256": "fc7ae0877212b7117b957a44b9462774f9fe7543a10c23d3ec29747ed070e1ac"
+   "bytes": 20564,
+   "sha256": "18c2367337eee469fd900fca65ab850d69ee775189a6d738e848b09b66035cdd"
   },
   {
    "path": "src/lib/extraction/facts.ts",
@@ -1447,8 +1512,8 @@
   },
   {
    "path": "src/lib/extraction/reading.ts",
-   "bytes": 5411,
-   "sha256": "95131525c70b349566eb7a703496705eb05bf69bcff52d466a4b4de49f407f0a"
+   "bytes": 9789,
+   "sha256": "4741ae079ebe5ce71ef75d644f549b58ed4c6556205ad884fc9a739926ceb77f"
   },
   {
    "path": "src/lib/extraction/schema.ts",
@@ -1808,12 +1873,12 @@
   {
    "path": "tests/unit/chat-compatibility.test.ts",
    "bytes": 11912,
-   "sha256": "102c2aaf15d36a8a4d0ce2e3f018df76b50cfad6c7208eb338e7aa950297a7aa"
+   "sha256": "0705ccf6c107871a05c4150e191777928532424ad8c630bb9e9dc193f434422e"
   },
   {
    "path": "tests/unit/chat-deterministic.test.ts",
-   "bytes": 6902,
-   "sha256": "b17ca7e18688e4fa372287602c454c80265a0f8a785a2d81f5906072592e796b"
+   "bytes": 7592,
+   "sha256": "83977edec681871efd0f31c53cd4776aced38508e20916b6ac3cba3b655a6313"
   },
   {
    "path": "tests/unit/chat-fixtures.test.ts",
@@ -1862,8 +1927,8 @@
   },
   {
    "path": "tests/unit/extraction.test.ts",
-   "bytes": 12065,
-   "sha256": "9928f3c8f7793a36e23f13df80113904b354ebda9091cb4ed9c666cd2a4b20bd"
+   "bytes": 14348,
+   "sha256": "8a1db2aab36e5b55c15499a4a58efcf42e05246a6ff050adacc946a2398af63c"
   },
   {
    "path": "tests/unit/gemini.test.ts",
