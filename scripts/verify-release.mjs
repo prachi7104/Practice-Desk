@@ -1,7 +1,10 @@
 // Release check against a running deployment, signed in as the five demo people. Run it yourself: it needs their
 // passwords, which stay in a file outside the repository and are never printed.
 //
-//   node scripts/verify-release.mjs <config.json> [--model] [--out <report.json>]
+//   node scripts/verify-release.mjs <config.json> [--model | --model-only] [--out <report.json>]
+//
+// --model-only signs in, repeats the account checks (no model calls) and asks only the real-model questions, using
+// the newest release-check client that holds the Ready scan. It needs one earlier full run.
 //
 // config.json: { "appUrl", "supabaseUrl", "publishableKey",
 //                "people": { "ownerA", "adminA", "accountant", "client", "ownerB": { "email", "password" } } }
@@ -16,7 +19,8 @@ import { createServerClient } from "@supabase/ssr";
 
 const args = process.argv.slice(2);
 const config = JSON.parse(readFileSync(args[0], "utf8"));
-const withModel = args.includes("--model");
+const modelOnly = args.includes("--model-only");
+const withModel = modelOnly || args.includes("--model");
 const out = args.includes("--out") ? args[args.indexOf("--out") + 1] : "release-check.json";
 const app = config.appUrl.replace(/\/$/, "");
 const repo = new URL("..", import.meta.url);
@@ -76,10 +80,30 @@ async function ask(session, workspace, question) {
   return { http: r.status, ms: Date.now() - started, status: result?.status, unavailable: result?.unavailable, retrieval: result?.retrieval,
     generation: result?.generation, ready: result?.ready, processing: result?.processing, failed: result?.failed,
     files: [...new Set((result?.evidence ?? []).map((e) => e.filename))], claims: result?.answer?.claims?.map((c) => c.text) ?? [],
+    cited: (result?.answer?.claims ?? []).map((c) => ({ text: c.text, sources: c.sources.map((source) => {
+      const item = (result?.evidence ?? []).find((e) => e.id === source.evidenceId);
+      return { file: item?.filename ?? null, page: item?.page ?? null };
+    }) })), uncertainty: result?.answer?.uncertainty ?? null,
     citation: result?.evidence?.[0] ? { documentId: result.evidence[0].documentId, page: result.evidence[0].page } : null,
     code: r.data?.error?.code, createdAt: r.data?.message?.createdAt };
 }
-const said = (reply, text) => reply.claims.some((claim) => claim.toLowerCase().includes(text.toLowerCase()));
+const digits = (text) => String(text).replace(/\D/g, "");
+// A claim that states the text (or, for an amount, its digits) and cites the given file, and page if given.
+const cited = (reply, text, file, page = null, { amount = false } = {}) => reply.cited.some((claim) =>
+  (amount ? digits(claim.text).includes(digits(text)) : claim.text.toLowerCase().includes(text.toLowerCase()))
+  && claim.sources.some((source) => file.test(source.file ?? "") && (page === null || source.page === page)));
+// The app allows a fixed number of model calls a minute across the service, and answers "busy" without calling the
+// model when they are used up. A busy answer is retried after the minute has passed, at most twice; the report
+// records the wait. Nothing is retried for any other reason.
+async function askModel(session, workspace, question) {
+  let reply = await ask(session, workspace, question);
+  let waited = 0;
+  for (let attempt = 0; attempt < 2 && reply.unavailable === "busy"; attempt += 1) {
+    await wait(62_000); waited += 62;
+    reply = await ask(session, workspace, question);
+  }
+  return { ...reply, waited };
+}
 
 const people = {};
 const report = { app, startedAt: new Date().toISOString(), withModel };
@@ -120,6 +144,16 @@ try {
     await status("ownerB", `/api/workspaces/${juniper.id}/chat`, { method: "POST", body: { question: "Who is the seller?" } }),
     await status("ownerA", `/api/workspaces/${cedar.id}/documents`)].join() === "404,404,404");
 
+  let A;
+  if (modelOnly) {
+    // The newest release-check client in which the scan is Ready.
+    const practiceA = (await firmsOf("ownerA")).find((f) => f.name === "Release check A" && f.role === "owner");
+    const clients = practiceA ? (await spaces("ownerA", practiceA.id)).sort((x, y) => y.name.localeCompare(x.name)) : [];
+    for (const client of clients) {
+      if ((await documents(people.ownerA, client.id)).some((d) => d.filename === "u2-scanned-invoice.jpg" && d.status === "ready")) { A = { firm: practiceA.id, workspace: client.id }; break; }
+    }
+    check("model", "setup: a release-check client with the Ready scan", !!A);
+  } else {
   // Concurrency in disposable release-check practices ---------------------------------------------------------------
   // Each run adds a fresh client to the person's "Release check" practice, made on the first run. Reusing the practice
   // keeps repeated runs inside the per-person practice limit; the fresh client keeps every step's starting state clean.
@@ -137,7 +171,8 @@ try {
     if (space.status !== 201) throw new Error(`${who} could not add a release-check client (${space.status} ${space.data?.error?.code ?? ""})`);
     return { firm: firm.id, workspace: space.data.id };
   };
-  const A = await practice("ownerA", "Release check A"), B = await practice("ownerB", "Release check B");
+  A = await practice("ownerA", "Release check A");
+  const B = await practice("ownerB", "Release check B");
   report.disposable = { practicesCreated: created, clients: 2 };
   const pdf = "application/pdf";
   const invoice = fixture("evaluation/unfamiliar/fixtures/u1-ceramics-invoice.pdf"), agreement = fixture("evaluation/unfamiliar/fixtures/u4-services-agreement.pdf");
@@ -271,26 +306,39 @@ try {
 
   const health2 = await people.ownerA.call(`/api/firms/${A.firm}/metrics`);
   report.disposableMetrics = health2.data?.metrics;
+  // The steps above use most of a minute's model calls; let the per-minute budget recover before the questions.
+  if (withModel) await wait(62_000);
+  }
 
   // Real model questions on the demo clients ---------------------------------------------------------------------
   if (withModel) {
-    const cedarQ = await ask(people.ownerB, cedar.id, "How long does Cedar have to file a claim if a cold-chain delivery arrives late?");
-    check("model", "Cedar late-page clause", cedarQ.status === "answered" && said(cedarQ, "14 calendar days") && cedarQ.files.some((file) => /agreement/i.test(file)), { status: cedarQ.status, generation: cedarQ.generation, unavailable: cedarQ.unavailable, files: cedarQ.files });
-    const paraphrase = await ask(people.ownerB, cedar.id, "If a refrigerated shipment is delayed, what is the window to ask for compensation?");
-    check("model", "Cedar paraphrase", paraphrase.status === "answered" && said(paraphrase, "14 calendar days"), { status: paraphrase.status, generation: paraphrase.generation, unavailable: paraphrase.unavailable });
-    const juniperQ = await ask(people.ownerA, juniper.id, "Who is the seller on invoice NST-441?");
-    check("model", "Juniper steel supplier", juniperQ.status === "answered" && said(juniperQ, "Northforge Steelworks"), { status: juniperQ.status, generation: juniperQ.generation, unavailable: juniperQ.unavailable });
-    const meridianQ = await ask(people.ownerA, meridian.id, "Who sold the steel on invoice RM-071, who manufactured it, and what is the manufacturer's GSTIN?");
-    check("model", "Meridian seller, manufacturer and registration", meridianQ.status === "answered" && said(meridianQ, "Arcbeam"), { status: meridianQ.status, generation: meridianQ.generation, unavailable: meridianQ.unavailable, claims: meridianQ.claims.length });
-    const unsupported = await ask(people.ownerA, juniper.id, "What is Juniper Transit's bank account number?");
-    check("model", "unsupported question is not answered", unsupported.status !== "answered", { status: unsupported.status, generation: unsupported.generation });
-    const scanQ = await ask(people.ownerA, A.workspace, "What does the handwritten note on invoice PCS-7714 say, and what is its total?");
-    check("model", "question on the newly uploaded scan", scanQ.files.includes("u2-scanned-invoice.jpg") && ["answered", "partial"].includes(scanQ.status), { status: scanQ.status, generation: scanQ.generation, unavailable: scanQ.unavailable });
+    // Each check names every part the question asks for, and the file (and page) its claim must cite.
+    const cedarQ = await askModel(people.ownerB, cedar.id, "How long does Cedar have to file a claim if a cold-chain delivery arrives late?");
+    check("model", "Cedar late-page clause", cedarQ.status === "answered" && cited(cedarQ, "14 calendar days", /agreement/i, 13),
+      { status: cedarQ.status, generation: cedarQ.generation, unavailable: cedarQ.unavailable, waited: cedarQ.waited, files: cedarQ.files, cited: cedarQ.cited.map((c) => c.sources) });
+    const paraphrase = await askModel(people.ownerB, cedar.id, "If a refrigerated shipment is delayed, what is the window to ask for compensation?");
+    check("model", "Cedar paraphrase", paraphrase.status === "answered" && cited(paraphrase, "14 calendar days", /agreement/i, 13),
+      { status: paraphrase.status, generation: paraphrase.generation, unavailable: paraphrase.unavailable, waited: paraphrase.waited, cited: paraphrase.cited.map((c) => c.sources) });
+    const juniperQ = await askModel(people.ownerA, juniper.id, "Who is the seller on invoice NST-441?");
+    check("model", "Juniper steel supplier", juniperQ.status === "answered" && cited(juniperQ, "Northforge Steelworks", /steel[ _]tax[ _]invoice/i),
+      { status: juniperQ.status, generation: juniperQ.generation, unavailable: juniperQ.unavailable, waited: juniperQ.waited });
+    const meridianQ = await askModel(people.ownerA, meridian.id, "Who sold the steel on invoice RM-071, who manufactured it, and what is the manufacturer's GSTIN?");
+    const parts = { seller: cited(meridianQ, "Rivetlane", /steel[ _]distributor[ _]invoice/i), manufacturer: cited(meridianQ, "Arcbeam", /steel[ _]distributor[ _]invoice|manufacturer[ _]registration/i),
+      gstin: cited(meridianQ, "05DEMOX0105A1ZX", /manufacturer[ _]registration/i), wrongGstin: meridianQ.claims.some((c) => (c.match(/\b\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]\b/g) ?? []).some((g) => g !== "05DEMOX0105A1ZX")) };
+    check("model", "Meridian seller, manufacturer and registration", meridianQ.status === "answered" && parts.seller && parts.manufacturer && parts.gstin && !parts.wrongGstin,
+      { status: meridianQ.status, generation: meridianQ.generation, unavailable: meridianQ.unavailable, waited: meridianQ.waited, claims: meridianQ.claims.length, parts });
+    const unsupported = await askModel(people.ownerA, juniper.id, "What is Juniper Transit's bank account number?");
+    check("model", "unsupported question is not answered", unsupported.status !== "answered", { status: unsupported.status, generation: unsupported.generation, waited: unsupported.waited });
+    const scanQ = await askModel(people.ownerA, A?.workspace, "What does the handwritten note on invoice PCS-7714 say, and what is its total?");
+    const scanParts = { note: cited(scanQ, "rate with Ravi", /u2-scanned-invoice/), total: cited(scanQ, "21,971.00", /u2-scanned-invoice/, null, { amount: true }) };
+    check("model", "question on the newly uploaded scan", ["answered", "partial"].includes(scanQ.status) && scanParts.note && scanParts.total,
+      { status: scanQ.status, generation: scanQ.generation, unavailable: scanQ.unavailable, waited: scanQ.waited, uncertainty: scanQ.uncertainty, parts: scanParts, files: scanQ.files });
     const cite = cedarQ.citation;
     const page = cite ? await people.ownerB.call(`/api/documents/${cite.documentId}/pages/${cite.page}/image`) : { status: 0 };
     check("model", "citation opens the cited page", page.status === 200 && /image\//.test(page.type), { page: cite?.page, status: page.status });
     const reuse = await ask(people.ownerB, cedar.id, "How long does Cedar have to file a claim if a cold-chain delivery arrives late?");
-    check("model", "the same question reuses the answer without a model call", reuse.generation === "reused" && reuse.status === "answered", { generation: reuse.generation, ms: reuse.ms });
+    check("model", "the same question reuses the answer without a model call", reuse.generation === "reused" && reuse.status === "answered" && reuse.claims.join() === cedarQ.claims.join(),
+      { generation: reuse.generation, ms: reuse.ms, firstAnswer: cedarQ.status });
   }
 } catch (error) {
   check("script", "ran to the end", false, { error: String(error.message).slice(0, 300) });
