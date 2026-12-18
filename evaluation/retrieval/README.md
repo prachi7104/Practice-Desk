@@ -111,3 +111,22 @@ Questions whose rank changed:
 Oracle acceptance shows what the checks allow, not what a model would choose. Many refusals are deliberate: the
 gold value is in a table row or an address line, which the checks do not quote as a sentence, so the evidence is
 shown without a sentence answer. The supplied-fixture rows depend on the local stack's demo data.
+
+## After the first real-model release check
+
+The release check (`scripts/verify-release.mjs`), run locally against real Gemini, found three general gaps. The
+answer checks refused every wrong selection, so the gaps cost answers but caused no wrong answers:
+
+- **Role facts from the named document.** "Who is the seller on invoice NST-441?" got another invoice's seller,
+  because evidence took the first seller in result order and page spreading had moved the named invoice's seller
+  down. Evidence assembly now takes a requested role from a document that prints the named term first. Migration
+  `20261219030000_retrieve_named_roles.sql` exempts that fact from page spreading, so it reaches the best 32.
+- **A role asked in other words.** "Who sold…" and "who issued invoice X" asked for the seller but did not search
+  for seller wording. They now add the role's terms.
+- **The printed total's wordings.** An invoice that prints "Amount payable" was not found by "invoice total". The
+  wordings that extraction already reads as a total are now one vocabulary group.
+
+`RETRIEVAL_VERSION` is `bm25-5`. Against the `bm25-4` run, no question's rank, acceptance or false acceptance got
+worse. F01 moved from rank 7 to 2 and is now answered from facts; B34 moved from 7 to 2; B33's candidate rank
+moved from 15 to 4. `tests/unit/chat-fixtures.test.ts` has a busy-page case that fails on the old ranking (it
+returns another invoice's seller) and passes on the new one.

@@ -1,6 +1,6 @@
 # Retrieval architecture experiment (BM25 vs dense vs hybrid)
 
-> **Later (Phase 7):** the released ranking is now `bm25-4`. It adds one boost for passages of a document the question names by number. A 46-question benchmark with tuning and held-out splits ([`evaluation/retrieval`](../retrieval/README.md)) kept BM25 and deferred hybrid retrieval, for the reasons given there. The results below are unchanged and refer to `bm25-3`.
+> **Later (Phase 7):** the released ranking is now `bm25-5`. It ranks passages, and requested roles, of a document the question names by number above other documents'. A 46-question benchmark with tuning and held-out splits ([`evaluation/retrieval`](../retrieval/README.md)) kept BM25 and deferred hybrid retrieval, for the reasons given there. The results below are unchanged and refer to `bm25-3`.
 
 Local, self-contained experiment comparing the released Practice Desk BM25 retrieval (`chat_retrieve`, `RETRIEVAL_VERSION = "bm25-3"`)
 with dense and hybrid retrieval on the fixture pack. It needs **no hosted Supabase, no paid API, no Gemini quota and no network**.

@@ -317,7 +317,7 @@ notes. Every value carries a `source` (page, line range, box, `approx`) or `null
 ## Search and answers
 
 Code: `src/lib/retrieval` (query terms, evidence assembly), `src/lib/answers` (prompt, provider, grounding,
-source wording), `src/lib/chat` (workflow, database calls, types). SQL: migrations `040000`–`060000` and `20261219020000` (named-document ranking).
+source wording), `src/lib/chat` (workflow, database calls, types). SQL: migrations `040000`–`060000`, `20261219020000` and `20261219030000` (named-document ranking).
 
 - **Query** (`query.ts`): English stems of the question, a short expansion list (supplier → seller, vendor;
   deadline → within, days; and so on), exact identifiers such as GSTINs and invoice numbers, requested roles, and
@@ -327,11 +327,12 @@ source wording), `src/lib/chat` (workflow, database calls, types). SQL: migratio
   that set, plus weight for exact identifiers, file-name words, roles and deadline wording; each further item
   from the same page is discounted slightly, so one page cannot fill the list. Every item of a document that
   prints an exact identifier the question names gets +3, so in a client with many similar invoices "the total of
-  CAP-0037" ranks CAP-0037's total above the others' (`bm25-4`). The best 32 are kept, with up to 12 linked facts: a manufacturer fact
+  CAP-0037" ranks CAP-0037's total above the others'. A requested role's fact from such a document is not
+  discounted by page (`20261219030000`, `bm25-5`). The best 32 are kept, with up to 12 linked facts: a manufacturer fact
   brings registrant facts with the same printed name from other documents. Each item carries its heading or
   table header and its page, lines and box.
 - **Evidence** (`assemble.ts`): at most 8 items and 9,200 characters, keeping distinct documents and the
-  context each item needs.
+  context each item needs. A requested role is taken first from a document that prints a term the question names.
 - <a id="answers-from-facts"></a>**Answers from facts** (`deterministic.ts`): before any model call, a question
   asking for one structured value of one named document is answered from its published facts. The document is
   named by a printed invoice, bill or credit-note number found as a reference fact in the evidence, or chosen in
@@ -381,7 +382,7 @@ source wording), `src/lib/chat` (workflow, database calls, types). SQL: migratio
   is cacheable like any verified answer. Differently worded disagreements are not recognised; they stay visible
   as evidence.
 - **Cache key**: SHA-256 of firm, workspace, document or none, normalised question and `RETRIEVAL_VERSION`
-  (`bm25-4`). The answer key adds the model and `ANSWER_VERSION` (`source-bound-5`; older cached answers are withheld). Each entry stores its
+  (`bm25-5`). The answer key adds the model and `ANSWER_VERSION` (`source-bound-5`; older cached answers are withheld). Each entry stores its
   snapshot: `index_version` and an MD5 of every visible document's id, status and generation. A lookup, a
   retrieval and a save each compare it with the current one. Evidence is reused even after a model failure;
   an answer only when validated, complete and every document is Ready.

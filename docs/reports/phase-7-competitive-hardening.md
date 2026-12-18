@@ -26,8 +26,10 @@ is labelled as local, CI or production.
   51st was refused. This run exposed a ranking gap with many similar invoices; it is fixed and measured.
 - **Production.** CI-verified commit `549ee7d` is deployed, and `/api/health` reports build `549ee7d440b4`. The two
   additive hosted migrations were applied with the owner's approval. The signed-in production checks (five
-  accounts, the 14 concurrency steps and the real-model questions) are scripted and pass locally (22/22). They
-  have **not yet been run on production**: they need the owner's logins, which I may not enter.
+  accounts, the 14 concurrency steps and the real-model questions) are scripted. Run locally against real Gemini,
+  they found three retrieval gaps, now fixed (see [Real-model release check](#real-model-release-check-local)),
+  and then passed 29/30. They have **not yet been run on production**: they need the owner's logins, which I may
+  not enter.
 
 **Verdict: GO for the deployed release; HOLD on publication.** Two things wait for the owner: running the
 signed-in release check on production, and supplying the GitHub noreply identity for the public candidate.
@@ -142,7 +144,8 @@ capacity run answered 2/2 structured questions in 128–183 ms with no model cal
 | Full integration including the 20 queue tests | CI, throwaway stack | 106 passed, 5 skipped |
 | Production build | Local and CI | Pass |
 | Browser regression: processing health at 1440 and 390 px, by role | Local | Pass, 0 console errors |
-| Release check (`scripts/verify-release.mjs`) | Local stack | 22/22 |
+| Release check (`scripts/verify-release.mjs`), stub model | Local stack | 22/22 |
+| Release check with real Gemini (`--model`) | Local stack, after the fixes | 29/30; see below |
 | Migration review | Both migrations are additive: a new read function, and a same-signature replacement of the ranking function. No table or data change. Hosted definitions match local by MD5, and grants are unchanged | Pass |
 
 ## Production verification
@@ -153,8 +156,8 @@ capacity run answered 2/2 structured questions in 128–183 ms with no model cal
 | Public pages, signed-out API | `/` and `/signin` 200; metrics signed out 401 |
 | Hosted migrations | `20261219010000`, `20261219020000` applied (owner approved); `practice_metrics` executable by `service_role` only |
 | Five accounts, roles, client-level and cross-firm denial | **Pending owner run** |
-| 14-step concurrency demonstration | **Pending owner run** (22/22 locally, with replayed OCR and a stub model) |
-| Real Gemini questions: Cedar, paraphrase, Juniper, Meridian, unsupported, new scan, citation, reuse | **Pending owner run** with `--model` (about 11 model calls) |
+| 14-step concurrency demonstration | **Pending owner run** (14/14 locally, with real Gemini) |
+| Real Gemini questions: Cedar, paraphrase, Juniper, Meridian, unsupported, new scan, citation, reuse | **Pending owner run** with `--model` (7/8 locally; about 14 model calls) |
 
 To run it, fill in the five logins in a config file kept outside the repository (the shape is in the script's
 header), then:
@@ -163,8 +166,37 @@ header), then:
 node scripts/verify-release.mjs <config.json> --model --out release-check.json
 ```
 
-The check creates two practices named "Release check A/B …" holding only synthetic files. It never writes to the
-demo practices. Its report holds statuses, counts, file names and timings only.
+On its first run the check creates two practices, "Release check A" and "Release check B". Each run adds one new
+client to each and uploads only synthetic files there. It never writes to the demo practices. Its report holds
+statuses, counts, file names and timings only.
+
+### Real-model release check (local)
+
+The same script ran on the local stack, served by a production build with a real Gemini key: a separate free-tier
+key, so production's quota was not used. The first run passed 26/30:
+
+| Failure | Cause | Outcome |
+|---|---|---|
+| Cedar paraphrase | Gemini returned 503 | Provider-side and temporary; it passed on the next run |
+| "Who is the seller on invoice NST-441?" | Evidence took another invoice's seller | Refused as unverified; fixed |
+| RM-071 seller, manufacturer and GSTIN | The seller was never a candidate ("sold" did not search for seller wording; page spreading) | Refused as unverified; fixed |
+| Answer reuse | The local Cedar client holds a failed test file, and answers are reused only when no file in scope failed | By design; production Cedar has no failed file |
+
+No wrong answer was shown: every gap ended in a refusal. The fixes are general (see the retrieval
+[README](../../evaluation/retrieval/README.md#after-the-first-real-model-release-check)): requested roles come first
+from the document the question names, roles asked in other words search for the role's terms, the printed total's
+wordings form one vocabulary group, and migration `20261219030000` exempts the named document's role fact from
+page spreading. The benchmark shows no regression and three improvements.
+
+After the fixes, the run passed **29/30**. NST-441 is answered from extracted fields, without a model call. RM-071 is
+answered with seller, manufacturer and GSTIN, citing the invoice and the registration scan. The local
+Meridian client was given the registration scan, so that it matches production's. The one failure left is the
+local answer-reuse case above.
+
+Local test set-up, disclosed: my earlier local runs had used the local owner's 40 questions for the day, so the
+local per-person limit was raised to 80 for the final run and then restored. The local owner had also reached the
+5-practice limit, so the script now reuses its practice (above), and two stamped local practices were renamed to
+match. Production's limits and data were not changed.
 
 ## Concurrency, recovery and tenant isolation
 
