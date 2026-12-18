@@ -7,7 +7,7 @@ import { canonicalWording, sourceSentences } from "./source-wording";
 // 5: facts only from the document a question names, quotable numbered clauses, invoice issuers as sellers, answers
 // from facts without a model. 4: question-to-evidence compatibility and explicit conflicts. A new version withholds
 // older cached answers.
-export const ANSWER_VERSION = "source-bound-5";
+export const ANSWER_VERSION = "source-bound-6";
 const evidenceId = z.string().min(1).max(100);
 const selectionSchema = z.strictObject({
   kind: z.enum(["excerpt", "fact"]),
@@ -115,7 +115,11 @@ function factClaim(item: Evidence, selection: Selection, evidence: Map<string, E
       sources: related ? [cite(related), cite(item)] : [cite(item)] };
   }
   const terms = queryTerms(question);
-  if (fact.kind !== "party" && ![...terms.direct, ...terms.expanded].some((term) => normalized(fact.role).split(/\W+/).includes(term))) return null;
+  // The fact's label must be what was asked: a word of the question, or a phrase of its vocabulary ("invoice total"
+  // brings "amount payable").
+  const label = normalized(fact.role);
+  if (fact.kind !== "party" && ![...terms.direct, ...terms.expanded].some((term) => label.split(/\W+/).includes(term)
+    || (term.includes(" ") && ` ${label} `.includes(` ${term} `)))) return null;
   if (fact.kind === "party" && !names.length && !normalized(question).includes(normalized(fact.value))) return null;
   return { text: fact.role + " · " + fact.value, sources: [cite(item)] };
 }

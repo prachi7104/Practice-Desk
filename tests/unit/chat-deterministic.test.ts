@@ -36,6 +36,13 @@ describe("deterministic answers", () => {
     expect(answer("What is the invoice total of OK-101?")?.claims[0]?.text).toBe("Invoice total · 1180.00");
     expect(deterministicSelection("What is the subtotal of OK-101?", evidence)).toBeNull();
   });
+  it("accepts a total printed under another total wording, such as Amount payable", () => {
+    const payable = [fact("n3", first, "reference", "invoice number", "PY-303"), fact("a3", first, "amount", "Amount payable", "2360.00"),
+      fact("v3", first, "amount", "Value of supply", "2000.00")];
+    expect(answer("What is the invoice total of PY-303?", payable)?.claims[0]?.text).toBe("Amount payable · 2360.00");
+    // A label sharing no word or vocabulary phrase with the question is still refused.
+    expect(validateAnswer({ selections: [{ kind: "fact", evidenceId: "v3", wording: null, roleEvidenceId: null }] }, payable, "What is the invoice total of PY-303?")).toBeNull();
+  });
   it("answers a party's GSTIN when the question names the party", () => {
     expect(answer("What is Quince Tableware's GSTIN?")?.claims[0]?.text).toContain("29AAKCQ1234R1Z5");
   });

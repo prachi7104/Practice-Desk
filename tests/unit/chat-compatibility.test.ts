@@ -164,6 +164,6 @@ describe("caching", () => {
   it("stamps results with the new answer version", async () => {
     const run = deps([quote(specific, specificRule)]);
     expect((await runChat(frozenQuestion, run))?.result).toMatchObject({ status: "answered", answerVersion: ANSWER_VERSION });
-    expect(ANSWER_VERSION).toBe("source-bound-5");
+    expect(ANSWER_VERSION).toBe("source-bound-6");
   });
 });
