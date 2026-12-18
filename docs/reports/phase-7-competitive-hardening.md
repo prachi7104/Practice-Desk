@@ -208,7 +208,13 @@ became `a73a1c3`, while HEAD was `5e99eec` (its build id).
 - **Deployed build id:** `549ee7d440b4`.
 - **Public candidate:** regenerated from the final tree by the same sanitization rules. It has its own history (none
   yet), so its commit will differ from the private one. Correspondence is by the source manifest (path, size,
-  SHA-256 for every file, plus the list of withheld files). The location, tree hash and file count are recorded
-  in the final message to the owner. They are not in this file, because this file is part of that tree.
+  SHA-256 for every file, plus the list of withheld files): [`phase-7-source-manifest.json`](phase-7-source-manifest.json),
+  kept in the private repository only. The candidate was built from private commit `8f7721f`, so its copy of this
+  report predates this paragraph. The candidate has 373 files and Git tree `c1c64a2e0f26cf469ab40b74ef098802f7f8bcea`
+  (staged, not committed). It was verified on its own: fresh `npm ci`, typecheck, lint, 230 unit tests, production
+  build with placeholder configuration, synthetic generation reproducing the fixtures byte for byte, the synthetic
+  evaluation, 47 Markdown files with no broken links, and a secret and privacy scan. The scan's one match is the
+  audit's PowerShell example, a pattern, not an address. 16 paths are withheld or stubbed as before: the fixture
+  OCR transcriptions, 8 fixture screenshots, and the full register transcription.
 - **Outstanding publication actions (owner):** run the release check on production; supply or confirm the GitHub
   noreply identity; approve publication. The private repository stays private.
