@@ -6,7 +6,7 @@ Metric definitions: Hit@k = at least one expected evidence group in the top k ra
 
 ## Experimental setup
 
-* Baseline commit `d6a6039` in a detached worktree; local PostgreSQL 17 on 127.0.0.1:54399 with all 18 released migrations applied verbatim (four pg_cron/pg_net statements neutralised; they schedule the hosted worker and do not touch retrieval). Hosted Supabase was never contacted.
+* Baseline commit `bfa93a1` in a detached worktree; local PostgreSQL 17 on 127.0.0.1:54399 with all 18 released migrations applied verbatim (four pg_cron/pg_net statements neutralised; they schedule the hosted worker and do not touch retrieval). Hosted Supabase was never contacted.
 * Corpus: the fixture pack read by the released reader, extraction, fact and passage builders (scans replayed from the saved OCR in `evaluation/answers`, no live OCR). Benchmark workspaces hold 14 Ready documents, 48 pages, 1,040 retrieval units (247 facts, 491 table rows, the rest passages and clauses). Corpus hash `fd2430a401809c8b…`.
 * Questions: 19 development (incl. unsupported), 61 held-out (55 answerable, 6 unsupported), 12 known BM25 regression questions copied from the unit tests.
 * Every strategy receives the same authorised scope: the cache snapshot (`chat_read_cache`) and the scoped units come through the released `private.chat_scope` check, so tenant, workspace, document filter, Ready status and published generation are enforced **before** any vector is scored.

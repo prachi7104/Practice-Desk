@@ -9,7 +9,7 @@ integration test was fixed.
 |---|---|
 | Main before this work | `c2ff994aa183f9de3f1183df8b21df1060e5c56b`, equal to `origin/main`, clean |
 | Application deployed | `16818a3e2ff8c733dad81a5167c73dcdc6652f7a`, https://practice-desk-sable.vercel.app |
-| CI | 50034595874 on `16818a3` and 50036023706 on `c2ff994`: both jobs (`checks`, `security`) green |
+| CI | 50034595874 on `faa4dc4` and 50036023706 on `102ece2`: both jobs (`checks`, `security`) green |
 | Hosted migrations | Up to `20261218080000_chat_helpers_definer.sql` |
 | Repository | Private; one remote branch (`main`). The local branches `codex/phase-5-frontend` and `codex/retrieval-chat` were never pushed |
 
@@ -54,7 +54,7 @@ though it still reuses retrieval. The demo guide sends the damaged file to the e
 | Focused concurrency test, below | 8 of 10 assertions over two runs; both failures are designed safeguards, explained below |
 | Link check over README, HLD, LLD and the submission documents | All relative links and anchors resolve |
 | Hosted demo state, read-only SQL | As expected (Demo readiness) |
-| CI on the first documentation commit (`3cf29ec`, run 50040214712) | `checks` passed; `security` failed one integration test, "returns an id at once, then reads every page and publishes". Cause, reproduced on the local database: the test searches for the first segment of a random UUID, and a segment such as `50e43ded` is parsed as a number by `to_tsquery` but not inside the hyphenated text (4,041 misses in 100,000 samples). A test flake, not a product fault. Fixed in the test with a letter prefix (0 misses in 100,000) |
+| CI on the first documentation commit (`2193b1c`, run 50040214712) | `checks` passed; `security` failed one integration test, "returns an id at once, then reads every page and publishes". Cause, reproduced on the local database: the test searches for the first segment of a random UUID, and a segment such as `50e43ded` is parsed as a number by `to_tsquery` but not inside the hyphenated text (4,041 misses in 100,000 samples). A test flake, not a product fault. Fixed in the test with a letter prefix (0 misses in 100,000) |
 
 ### Focused concurrency test
 
@@ -111,7 +111,7 @@ preloaded (`04_OCR_And_Recovery`, the Cedar receiving log) have upload steps in 
 | Area | Result |
 |---|---|
 | Tracked files | No `.env` file except `.env.example` (placeholders); no keys, certificates or credential files |
-| History, every branch | Searched every commit for Supabase secret and publishable keys, Google API keys, JWTs, GitHub and Slack tokens, private keys, and literal password assignments. One hit: the CI placeholder `sb_publishable_placeholder…` (`da623fd`). No real secret. Nothing to rotate |
+| History, every branch | Searched every commit for Supabase secret and publishable keys, Google API keys, JWTs, GitHub and Slack tokens, private keys, and literal password assignments. One hit: the CI placeholder `sb_publishable_placeholder…` (`40f3493`). No real secret. Nothing to rotate |
 | Personal data | Prachi's email appears in no tracked file and no commit. Screenshots show only fictional local accounts (`@example.test`). Demo logins follow the pattern in `scripts/seed-demo.ts`; their passwords are random and only in the ignored file |
 | Ignored locally | `.env.local`, `.demo-credentials.json`, `.vercel/`, `.claude/`, `.playwright-mcp/`, `supabase/.temp/`, build output |
 | Saved OCR, register truth, expected values | Transcriptions of the fictional fixtures. No real party or identifier: the pack's README says its identifiers are invalid and nothing comes from real files |
@@ -142,5 +142,5 @@ The commit that adds this report; its SHA is given in the final message of this 
 
 - Main is pushed and CI is green on the final SHA.
 - `/api/health` reports the database reachable.
-- The deployed commit is still `16818a3` unless code changes; documents need no redeploy.
+- The deployed commit is still `faa4dc4` unless code changes; documents need no redeploy.
 - The repository is made public only at submission, after one more look at `git log --all` for secrets.

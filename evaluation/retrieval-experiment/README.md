@@ -62,7 +62,7 @@ regression set: they no longer measure unseen performance.
 
 Windows 11, 12 logical CPUs, 8 GB RAM · Node 24.11.0 · PostgreSQL 17 (`C:/Program Files/PostgreSQL/17/bin`, override with `PG_BIN`) ·
 Python 3.10.9 with torch 2.12.0+cpu, sentence-transformers 5.4.1, transformers 5.7.0, numpy 2.2.6, matplotlib 3.10.8, psutil 7.2.2, PyMuPDF 1.26.7 ·
-`pg` 8.23.1 (this folder's own `package.json`) · repository at `d6a6039` with its `node_modules`.
+`pg` 8.23.1 (this folder's own `package.json`) · repository at `bfa93a1` with its `node_modules`.
 
 Models (must already be in the local Hugging Face cache; `HF_HUB_OFFLINE=1` is forced):
 `BAAI/bge-small-en-v1.5@5c38ec7c40`, `intfloat/e5-small-v2@ffb93f3bd4`, `BAAI/bge-base-en-v1.5@a5beb1e3e6`.
@@ -73,7 +73,7 @@ embedding batch 32, max sequence 512, L2-normalised; candidate limit 32; hybrid 
 
 ## Reproduce
 
-Run from the root of a Practice Desk checkout at `d6a6039` unless a line says otherwise. Unzip the fixture pack to
+Run from the root of a Practice Desk checkout at `bfa93a1` unless a line says otherwise. Unzip the fixture pack to
 `evaluation/retrieval-experiment/.work/fixtures/UBI_SDE_Dense_Demo_Fixtures` first.
 
 1. Experiment dependencies (inside `evaluation/retrieval-experiment`):

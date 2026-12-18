@@ -1,13 +1,13 @@
 # Phase 5 implementation — Oxford Blue redesign
 
-Base: accepted Phase 4 `79286e8` (application code `4411be8`). Hosted migrations unchanged (through
+Base: accepted Phase 4 `33876d8` (application code `2c171e4`). Hosted migrations unchanged (through
 `20261218080000_chat_helpers_definer.sql`). No migrations, API routes, RPCs, grants, CSP or worker changes.
 Final commit and deployment: see `phase-5-integration.md`.
 
 ## What Codex had implemented (uncommitted when its usage limit hit)
 
 Recovered from the `codex/phase-5-frontend` worktree (a separate local worktree):
-49 changed or new files, checkpointed unmodified as `ec205d5` and fast-forwarded onto `main`. The worktree,
+49 changed or new files, checkpointed unmodified as `95bc0cb` and fast-forwarded onto `main`. The worktree,
 its branch and its disposable local stack were left in place.
 
 - Exact Oxford Blue tokens (`src/app/oxford-blue-tokens.css`), self-hosted Geist and Manrope (`src/app/fonts`, OFL

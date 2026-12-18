@@ -10,9 +10,9 @@ it says so.
 |---|---|
 | Code checkpoint | `261207f390d5ca45447bd7042af8f92819e87a65` (extraction, facts, passages, inspector, export, tests) |
 | Plus | `325aa94098b5f950614042855119eb334d108d04`: `reserve_chat_call`, the chat share of the model budget |
-| Branch | `main` on GitHub. Start a worktree from `325aa94` or later. |
+| Branch | `main` on GitHub. Start a worktree from `f216b07` or later. |
 | Hosted database | Phase 3 migrations up to `20261218030000_chat_calls.sql`, then Phase 4's `040000`–`060000` and `20261218070000_review_count.sql`. |
-| Production | Phase 3 was deployed at `d35a2d6`. Phase 4 was integrated into `main` afterwards; see `docs/reports/phase-4-integration.md`. |
+| Production | Phase 3 was deployed at `a4386c4`. Phase 4 was integrated into `main` afterwards; see `docs/reports/phase-4-integration.md`. |
 
 This page describes what Phase 3 handed over. Statements marked "at the checkpoint" were true then and have since been resolved.
 

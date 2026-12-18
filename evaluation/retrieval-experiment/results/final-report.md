@@ -1,6 +1,6 @@
 # Practice Desk — independent retrieval architecture experiment: final report
 
-Date: 2026-12-17 · Baseline: `d6a6039` (a separate detached worktree) · Status: run locally; this is a curated copy, see the [README](../README.md#what-this-copy-contains).
+Date: 2026-12-17 · Baseline: `bfa93a1` (a separate detached worktree) · Status: run locally; this is a curated copy, see the [README](../README.md#what-this-copy-contains).
 Every number below is **measured** on the local experiment unless it is marked *estimate*. Detailed tables: `comparison.md`;
 per-question cases: `failure-analysis.md`; data: `raw-results.json`, `per-query-results.csv`, `aggregate-results.json`, `performance.json`,
 `security.json`, `grounding-controls.json`, `verification.json`; charts: `charts/`.
@@ -42,7 +42,7 @@ sections 11–22.
 
 ## 4. Experimental methodology
 
-* Isolated worktree at `d6a6039`; experiment code in `evaluation/retrieval-experiment/` (untracked). Main checkout untouched.
+* Isolated worktree at `bfa93a1`; experiment code in `evaluation/retrieval-experiment/` (untracked). Main checkout untouched.
 * Local PostgreSQL 17 (127.0.0.1:54399, trust auth, database `phase4_retrieval_experiment`), all 18 released migrations applied verbatim except four
   pg_cron/pg_net statements, with stubs for Supabase's `auth`, `storage`, `vault`, `cron` and `net`. **Hosted Supabase was never contacted.**
 * Corpus built by the released reader, extractor, fact and passage builders; scans replayed from saved OCR (no live Gemini OCR or generation).

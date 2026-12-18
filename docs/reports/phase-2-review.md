@@ -1,6 +1,6 @@
 # Phase 2 independent review
 
-Reviewed 17 December 2026 at commit `9c4f6b6` (code at `d0015ca`), against the live deployment
+Reviewed 17 December 2026 at commit `211909c` (code at `55ba60c`), against the live deployment
 `dpl_73bLHJ2tgFttWAn5nikSvPEBePPG` and Supabase project `uklwdmjdqydhudikczws`.
 
 ## Verdict: PASS WITH NON-BLOCKING FINDINGS
@@ -147,7 +147,7 @@ I reran my full Phase 1 attack script on the live site. The only differences wer
 | `npm run typecheck`, `npm run lint`, `npm run build` | Pass |
 | `npm test` | 104 passed |
 | `npm run test:integration`, live site | 85 passed, 22 skipped, in 624 s. Matches the report. |
-| CI for `9c4f6b6`, run `49907516445` | 104 unit; 102 passed and 5 skipped. Matches the report. |
+| CI for `211909c`, run `49907516445` | 104 unit; 102 passed and 5 skipped. Matches the report. |
 | `npm audit` | 0 vulnerabilities |
 
 ### Live site

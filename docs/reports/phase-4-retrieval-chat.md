@@ -1,6 +1,6 @@
 # Phase 4 retrieval and chat
 
-The local branch starts at 9f9b99d, after the Phase 3 checkpoint, shared chat budget, viewer contract and saved OCR fixture evaluation. The feature migrations follow `20261218030000_chat_calls.sql`. The hosted database and deployment were outside the scope of this run.
+The local branch starts at 627f6e5, after the Phase 3 checkpoint, shared chat budget, viewer contract and saved OCR fixture evaluation. The feature migrations follow `20261218030000_chat_calls.sql`. The hosted database and deployment were outside the scope of this run.
 
 ## Routes and storage
 

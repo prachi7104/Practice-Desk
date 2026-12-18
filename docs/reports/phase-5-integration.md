@@ -3,9 +3,9 @@
 ## Release
 
 - Deployed commit: `16818a3e2ff8c733dad81a5167c73dcdc6652f7a` on `main` (this report is committed after it).
-- Integration: Codex's uncommitted work was checkpointed as `ec205d5` on `codex/phase-5-frontend`. It
-  fast-forwarded onto `main` at the accepted `79286e8`; there were no conflicts and no Phase 4 change was touched.
-  Later commits: `bc38bda`, `e7f6605`, `0633d18`, `18e5507`, `16818a3`. Pushed normally, without force. The
+- Integration: Codex's uncommitted work was checkpointed as `95bc0cb` on `codex/phase-5-frontend`. It
+  fast-forwarded onto `main` at the accepted `33876d8`; there were no conflicts and no Phase 4 change was touched.
+  Later commits: `0ecca6b`, `2c1a208`, `ba24536`, `aa4fbb3`, `faa4dc4`. Pushed normally, without force. The
   repository stays private.
 - No migrations. Hosted migrations still end at `20261218080000_chat_helpers_definer.sql`. Only Supabase
   project `uklwdmjdqydhudikczws` is used.
@@ -22,7 +22,7 @@
 | `npm test` | 179 passed, 1 skipped (20 files, 1 skipped) |
 | `npm run build` | pass |
 | `npm run test:integration` | not run locally (`.env.local` targets the hosted database). Run by CI against CI's own local Supabase |
-| GitHub Actions CI on `16818a3` | success: `checks` and `security` jobs |
+| GitHub Actions CI on `faa4dc4` | success: `checks` and `security` jobs |
 
 Local browser runs used Codex's disposable Docker Supabase stack, never the hosted one. They ran on a
 production build with saved OCR responses, a deterministic chat provider, and all other outbound network

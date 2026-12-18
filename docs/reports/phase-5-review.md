@@ -1,6 +1,6 @@
 # Phase 5 review — Oxford Blue redesign
 
-Scope: `git diff 79286e8..HEAD -- src tests`, the seven screenshots and the local browser runs. A fresh
+Scope: `git diff 33876d8..HEAD -- src tests`, the seven screenshots and the local browser runs. A fresh
 review subagent read the diff and screenshots read-only; Claude verified each finding in code before acting.
 
 ## Verdict

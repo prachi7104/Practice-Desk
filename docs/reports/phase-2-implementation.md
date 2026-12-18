@@ -6,10 +6,10 @@ tables, search and chat are **not** built, and this report does not claim them.
 | | |
 |---|---|
 | Live app | https://practice-desk-sable.vercel.app |
-| Branch and commit | `main`, code at `d0015ca`. Later commits change documentation and tests only. |
+| Branch and commit | `main`, code at `55ba60c`. Later commits change documentation and tests only. |
 | Deployment | `dpl_73bLHJ2tgFttWAn5nikSvPEBePPG`, Vercel Hobby, Mumbai, Node 24 |
 | Database | `uklwdmjdqydhudikczws`, free plan, migrations up to `20261217060000` |
-| CI for `d0015ca` | [Passed](https://github.com/prachi7104/Practice-Desk/actions/runs/49904522329) on an empty database |
+| CI for `55ba60c` | [Passed](https://github.com/prachi7104/Practice-Desk/actions/runs/49904522329) on an empty database |
 
 ## What works
 

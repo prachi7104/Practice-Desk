@@ -9,10 +9,10 @@ production setting, deployment or live model call.
 
 | | |
 |---|---|
-| Repository HEAD | `e94591a` on `main`, clean working tree |
-| Application code reviewed | `d35a2d6`. After it, `a6fccd3` changed only docs and `tests/integration/jobs.test.ts`. `713f69c` and `e94591a` changed only docs and evaluation results. |
-| Phase 3 code | `efcf206` to `d35a2d6`: 3 migrations, `src/lib/extraction/*`, `src/lib/processing/*`, `src/lib/documents/*`, the export and page-image routes, the inspector |
-| Phase 4 branch | `codex/retrieval-chat` at `8be2035`. I read it only through `git show` and `git diff`. I didn't touch its worktree. |
+| Repository HEAD | `d0cba41` on `main`, clean working tree |
+| Application code reviewed | `a4386c4`. After it, `c4697b7` changed only docs and `tests/integration/jobs.test.ts`. `b1660d8` and `d0cba41` changed only docs and evaluation results. |
+| Phase 3 code | `6ccfa8d` to `a4386c4`: 3 migrations, `src/lib/extraction/*`, `src/lib/processing/*`, `src/lib/documents/*`, the export and page-image routes, the inspector |
+| Phase 4 branch | `codex/retrieval-chat` at `eff6dc5`. I read it only through `git show` and `git diff`. I didn't touch its worktree. |
 
 ## Tests I ran
 
@@ -185,7 +185,7 @@ sentence in the limitations, or column-aware matching later.
 
 ### N3 (P3). The retrieval handoff has stale lines
 
-`docs/handoffs/retrieval-contract.md` was written at checkpoint 261207f, and three of its statements no longer
+`docs/handoffs/retrieval-contract.md` was written at checkpoint 2f77475, and three of its statements no longer
 hold:
 
 - `:15` still says production isn't deployed.
@@ -210,9 +210,9 @@ It is right about everything Phase 4 actually uses.
 
 ## Phase 4 compatibility
 
-- **Branch base:** `codex/retrieval-chat` starts from `9f9b99d`.
+- **Branch base:** `codex/retrieval-chat` starts from `627f6e5`.
 - **Overlap with main:** since then, main has changed only the export route and `src/lib/documents/queries.ts`,
-  in `d35a2d6`. The Codex branch changes neither file. It touches no file the handoff reserves for Phase 3,
+  in `a4386c4`. The Codex branch changes neither file. It touches no file the handoff reserves for Phase 3,
   except the permitted link in the workspace page, so I expect no conflicts. I didn't merge to check.
 - **What it relies on, all present and behaving as described:** `chunks.line_start`, `line_end`, `kind` and
   `section`; `documents.index_generation`; `workspaces.index_version`; `facts`; `private.require_workspace`;

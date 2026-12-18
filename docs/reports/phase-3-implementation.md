@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Code | `d35a2d6` deployed; `a6fccd3` adds test and doc fixes only (no app code) |
+| Code | `a4386c4` deployed; `c4697b7` adds test and doc fixes only (no app code) |
 | Deployment | `dpl_G8X6ysyzy3pBdyUmYsSMSZdnzAD4`, https://practice-desk-sable.vercel.app, region `bom1` |
 | Database | Supabase `uklwdmjdqydhudikczws`; migrations `20261218010000_extraction`, `20261218020000_model_calls`, `20261218030000_chat_calls` applied forward |
 | Model | `gemini-3.5-flash-lite`, Google AI Studio free tier, key in Vercel only (sensitive) |
-| Handoff for search and chat | [docs/handoffs/retrieval-contract.md](../handoffs/retrieval-contract.md), checkpoint `261207f` + `325aa94` |
+| Handoff for search and chat | [docs/handoffs/retrieval-contract.md](../handoffs/retrieval-contract.md), checkpoint `2f77475` + `f216b07` |
 
 ## Phase 2 review items
 
@@ -135,7 +135,7 @@ file finished and checked, took 113.5 s.
 | `npm run eval` (offline) | 1 passed: 15/15 fixtures |
 | `npm run eval:live` on production | 1 passed: 15/15 fixtures; test data deleted afterwards |
 | `npm run test:integration`, uploads file only, local build against the hosted database | 24 passed, 1 failed (the export, see below), 1 skipped; the failed test passed when rerun alone after the fix |
-| CI run `49982053217` on `a6fccd3`: full integration including `jobs.test.ts`, on a throwaway local stack | 102 passed, 0 failed, 5 skipped (the scheduler tests, which need `APP_URL`); unit 128 passed |
+| CI run `49982053217` on `c4697b7`: full integration including `jobs.test.ts`, on a throwaway local stack | 102 passed, 0 failed, 5 skipped (the scheduler tests, which need `APP_URL`); unit 128 passed |
 
 Bugs found by these runs and fixed:
 

@@ -31,7 +31,7 @@ A separate PostgreSQL check confirmed a hit for the same scope and misses for a 
 
 ## Focused review findings
 
-A separate review agent inspected commit `8be2035`. I reproduced the grounding findings with eleven deterministic cases. The baseline should be held for integration until the high-severity issues are addressed.
+A separate review agent inspected commit `eff6dc5`. I reproduced the grounding findings with eleven deterministic cases. The baseline should be held for integration until the high-severity issues are addressed.
 
 | Severity | Finding | Location |
 |---|---|---|

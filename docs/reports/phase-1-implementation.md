@@ -7,10 +7,10 @@ the scheduler count, what the OCR scores cover, and the password and token limit
 |---|---|
 | Live app | https://practice-desk-sable.vercel.app |
 | Repository | https://github.com/prachi7104/Practice-Desk (private for now) |
-| Branch and commit | `main`, code at `85fd317`. Later commits change documentation only. |
+| Branch and commit | `main`, code at `a703ef6`. Later commits change documentation only. |
 | Supabase project | `practice-desk` (`uklwdmjdqydhudikczws`), free plan, Mumbai |
 | Vercel project | `practice-desk`, Hobby plan, functions in Mumbai (`bom1`), Node 24 |
-| CI for `85fd317` | [Passed](https://github.com/prachi7104/Practice-Desk/actions/runs/49858687600) |
+| CI for `a703ef6` | [Passed](https://github.com/prachi7104/Practice-Desk/actions/runs/49858687600) |
 
 ## What works
 
@@ -47,7 +47,7 @@ Leaked-password checking is off; I have not enabled it.
 
 ## Deployment smoke tests
 
-All ran on the deployed app. The temporary code is in commit `afb996a` and was removed in `502241d`.
+All ran on the deployed app. The temporary code is in commit `b51b1e3` and was removed in `f6ef69b`.
 
 | Check | Result |
 |---|---|

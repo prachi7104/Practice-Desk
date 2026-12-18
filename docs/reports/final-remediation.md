@@ -1,6 +1,6 @@
 # Final remediation and publication preparation
 
-> **Later:** the remediation was committed as `6848fd1` and deployed with Phase 7 (`549ee7d`). See the [Phase 7 report](phase-7-competitive-hardening.md). The results below are kept as written. The sanitized candidate described here was regenerated in Phase 7.
+> **Later:** the remediation was committed as `b523cd6` and deployed with Phase 7 (`7e27244`). See the [Phase 7 report](phase-7-competitive-hardening.md). The results below are kept as written. The sanitized candidate described here was regenerated in Phase 7.
 
 Date: 2026-12-17. Response to the [final audit](final-audit.md) (verdict HOLD) and to the grounding findings of the
 offline [retrieval experiment](../../evaluation/retrieval-experiment/README.md).
@@ -14,8 +14,8 @@ pushed, deployed or made public. The limitations are listed in [Limitations](#li
 
 | | |
 |---|---|
-| Deployed application | `16818a3` (unchanged; none of this work is deployed) |
-| Development repository | private, `main` = `origin/main` = `d6a6039`. This work is **uncommitted** in the working tree for review: 22 files changed, 10 new files (two of them screenshots) and the curated experiment copy |
+| Deployed application | `faa4dc4` (unchanged; none of this work is deployed) |
+| Development repository | private, `main` = `origin/main` = `bfa93a1`. This work is **uncommitted** in the working tree for review: 22 files changed, 10 new files (two of them screenshots) and the curated experiment copy |
 | Audit | branch `codex/final-audit` at `66baac0`, worktree untouched. Its report is copied here as [final-audit.md](final-audit.md) |
 | Retrieval experiment | the original detached worktree and its untracked folder are untouched. A curated copy is in `evaluation/retrieval-experiment/` |
 | Submission candidate | a separate local directory, `Practice-Desk-Submission`, beside the development checkout: a fresh `git init` from the sanitized tree, **no commit**, see [Candidate](#submission-candidate) |
@@ -46,7 +46,7 @@ pushed, deployed or made public. The limitations are listed in [Limitations](#li
 
 ### P1 · Personal mailbox in commit metadata
 
-- **Reproduction.** `git log d6a6039 --format='%ae%n%ce'` gives the same personal mailbox in all 128 fields. The
+- **Reproduction.** `git log bfa93a1 --format='%ae%n%ce'` gives the same personal mailbox in all 128 fields. The
   address is not repeated in this report.
 - **Strategy.** The candidate is a new repository initialised from the sanitized working tree; no `.git` directory,
   ref or object was copied. It has no commit yet, so no identity is recorded. No GitHub noreply address was
@@ -262,7 +262,7 @@ matrix, the evaluation, the audit, this report and the experiment, and keeps the
 ## Deployment requirements
 
 Runtime behaviour changed (answer checks and conflicts, upload readiness, blank-key handling, image caching), so
-the deployed app (`16818a3`) does not yet have these fixes. No migration was added. After review:
+the deployed app (`faa4dc4`) does not yet have these fixes. No migration was added. After review:
 
 1. Commit to the development `main` and push; CI runs every test, including the queue tests.
 2. Deploy with `npx --yes vercel@69.2.0 deploy --prod --yes`. `evaluation/` and `tests/` stay out of the deployment.

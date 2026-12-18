@@ -1,6 +1,6 @@
 # Phase 1 independent review
 
-Reviewed 16 to 17 December 2026 at commit `2834331`. The last code change is `85fd317`; later commits touch
+Reviewed 16 to 17 December 2026 at commit `92ca498`. The last code change is `a703ef6`; later commits touch
 only `README.md` and the implementation report.
 
 ## Verdict: PASS WITH NON-BLOCKING FINDINGS
@@ -162,7 +162,7 @@ The second row matters for Phase 3: a page can score 100% on its table and still
 | Invites: random, hashed, expiring, single-use, concurrent | `src/lib/invites/token.ts`, `redeem_invite` | [12], [13] | Met, see F5, F8 |
 | No membership by email; no owner escalation | No email lookup exists; `set_member_role` | [11] | Met |
 | No shared caching | `src/lib/http/route.ts:10`, dynamic pages | [15] | Met |
-| Deployment, scheduler and render smoke tests, then cleanup | `afb996a`, removed in `502241d` | Evidence below | Met |
+| Deployment, scheduler and render smoke tests, then cleanup | `b51b1e3`, removed in `f6ef69b` | Evidence below | Met |
 | OCR sample with model, calls and latency | Saved responses | Regraded below | Met; quota unknown |
 | HLD and LLD, built and planned kept apart | `HLD/`, `LLD/` | | Met, see F2 |
 
@@ -231,7 +231,7 @@ My first two runs of this had errors in my own harness. The numbers above are fr
 | `npm run test:integration`, local build | 48 passed |
 | `npm run test:integration`, live site | 48 passed |
 | `npm audit` | 0 vulnerabilities, including development packages |
-| CI for `85fd317` and `2834331` | Both passed. For `85fd317` I read the counts: 24 unit and 48 integration, after applying all four migrations to an empty database. |
+| CI for `a703ef6` and `92ca498` | Both passed. For `a703ef6` I read the counts: 24 unit and 48 integration, after applying all four migrations to an empty database. |
 | Generated database types against the live schema | Identical |
 | Supabase security advisor | 2 notices: `invites` has no policy (intended) and leaked-password checking is off |
 | My attack scripts, live site | 81 checks, 6 flagged: F1, F3, F4 twice, F5, and one harmless (a planner row estimate that reveals nothing) |

@@ -7,7 +7,7 @@ is labelled as local, CI or production.
 
 ## Executive summary
 
-- **Checkpoint.** The remediation was committed as `6848fd1` and pushed to the private repository. CI run
+- **Checkpoint.** The remediation was committed as `b523cd6` and pushed to the private repository. CI run
   50108375739 passed, including the 20 queue tests. The repository is private.
 - **Unfamiliar documents.** A reproducible generator makes 7 original synthetic documents in layouts the reader
   was not built around, including a degraded scan. At first contact (blind) the reader got 21/32 fields, 41/42 rows,
@@ -24,43 +24,50 @@ is labelled as local, CI or production.
   that practice only. The integration tests include cross-practice, wrong-role and forged-id attacks.
 - **Capacity.** On the local stack, 50 unique PDFs in one client were all Ready 21.7 s after upload began, and the
   51st was refused. This run exposed a ranking gap with many similar invoices; it is fixed and measured.
-- **Production.** CI-verified commit `5c447ba` is deployed (CI run 50249346627), and `/api/health` reports build
-  `5c447ba278eb`. No migration was needed for it. The three earlier additive migrations were applied with the owner's
-  approval. The owner's signed-in production run of the release check passed 29/30: all account and role checks
-  (admin and client user included), all 14 concurrency steps, and 7/8 real-model questions. The miss was a refused
-  answer, not a wrong one.
-- **Final targeted hardening.** The release check now measures overlap between queries and processing: observed
-  locally with real Gemini, 28/28, and pending one more owner run on production. Same-row label/value pairing and a
-  table-termination rule raised unfamiliar fields from 33/41 to 40/41, and held-out fields from 12/25 to 20/25 (blind
-  baseline kept), with no wrong values and no model calls. Targeted vision recovery was evaluated and not built.
+- **Production.** The answering fix is deployed (build id in [Release identity](#release-identity-and-public-repository)).
+  Four additive hosted migrations were applied, each with the owner's approval. Owner-run production release checks:
+  29/30 on `9b39f152f09a`, then 31/36 on `5c447ba278eb`, which included all six temporal-overlap checks, observed in
+  production. The five misses on `5c447ba278eb` were the app's own per-minute model safeguard refusing the script's
+  last questions before any Gemini call (below), not wrong answers.
+- **Final targeted hardening.** Overlap between questions and processing is measured, locally and in production.
+  Same-row label/value pairing and a table-termination rule raised unfamiliar fields from 33/41 to 40/41, and held-out
+  fields from 12/25 to 20/25 (blind baseline kept), with no wrong values and no model calls. Targeted vision recovery
+  was evaluated and not built.
+- **Answering fix.** The release check's stricter claim checks found two defects, now fixed: a question with two parts
+  could be answered "complete" from one extracted value, and a handwritten note could never be found or quoted.
+- **Public repository.** The repository is public. Its history was rewritten with the owner's approval to remove
+  fixture-derived material and the personal email address; commit ids in these documents are the rewritten ones.
 
-**Verdict: GO for submission; HOLD on publication of the public copy.** Production overlap stays unobserved until
-the owner runs the strengthened check once on production. The public candidate waits for the GitHub noreply
-identity and the owner's approval.
+**Verdict: GO.** The paced model-only production check (`--model-only`) is the owner's last step; its result is
+recorded in [Production release checks](#production-release-checks) when run.
 
 ## Commits
 
 | Commit | What | CI |
 |---|---|---|
-| `6848fd1` | Remediation checkpoint | 50108375739 success |
-| `7b55902`, `490bcdd` | Unfamiliar-document generator, evaluation and general extraction fixes; the scan's recorded model answer | (pushed with `a73a1c3`) |
-| `c2667d0` | Answers from facts; fact answers limited to the named document; answer version `source-bound-5` | |
-| `6ad9251` | Retrieval and answer-check benchmark | |
-| `fdd51d1` | Practice processing metrics, route, panel and tests | |
-| `5e99eec` | Build commit in `/api/health` | |
-| `a73a1c3` | Named-document ranking, `bm25-4`; capacity run | 50210878054 success |
-| `b3b976d` | Release check script | superseded by the next run |
-| `549ee7d` | Regenerated database types (formatting only) | 50212296464 success; deployed first |
-| `d33a073` | Named document's requested roles kept in evidence; role and total vocabulary; `bm25-5`; migration `20261219030000` | |
-| `6ff0a2e` | Release check reuses its practice across runs | |
-| `9b39f15` | Real-model release check recorded | 50223533541 success; deployed until the final hardening |
-| `c41584d` | Release check measures query and processing overlap | |
-| `dd5c31f` | Held-out extraction documents and their first-contact results | |
-| `d9d1d9d` | Same-row label/value pairing; totals end item tables | |
-| `c881756` | Totals under another wording accepted by the answer check; `source-bound-6` | |
-| `5c447ba` | Final hardening results and reviewer upload guidance | 50249346627 success; **deployed** |
+| `b523cd6` | Remediation checkpoint | 50108375739 success |
+| `de4dbe8`, `4be4f99` | Unfamiliar-document generator, evaluation and general extraction fixes; the scan's recorded model answer | (pushed with `cd2396b`) |
+| `1b341e1` | Answers from facts; fact answers limited to the named document; answer version `source-bound-5` | |
+| `d4d7320` | Retrieval and answer-check benchmark | |
+| `3e7e0e4` | Practice processing metrics, route, panel and tests | |
+| `c72d024` | Build commit in `/api/health` | |
+| `cd2396b` | Named-document ranking, `bm25-4`; capacity run | 50210878054 success |
+| `1389548` | Release check script | superseded by the next run |
+| `7e27244` | Regenerated database types (formatting only) | 50212296464 success; deployed first |
+| `956fcf5` | Named document's requested roles kept in evidence; role and total vocabulary; `bm25-5`; migration `20261219030000` | |
+| `065bb77` | Release check reuses its practice across runs | |
+| `c55c3af` | Real-model release check recorded | 50223533541 success; deployed until the final hardening |
+| `77c14b6` | Release check measures query and processing overlap | |
+| `e9dde8f` | Held-out extraction documents and their first-contact results | |
+| `3297dee` | Same-row label/value pairing; totals end item tables | |
+| `8d3c4d7` | Totals under another wording accepted by the answer check; `source-bound-6` | |
+| `2366764` | Final hardening results and reviewer upload guidance | 50249346627 success; deployed until the answering fix |
+| `1168ba6` | Release check paces model questions, adds `--model-only`, and checks every requested part with its citation | |
+| `e8dfb9a` | Questions with several parts go to the model, not to a single extracted value; `source-bound-7` | |
+| `9e4f3a0` | Handwritten notes found by search (migration `20261219040000`, `bm25-6`) and quoted only for review | 50254929655 success (before the rewrite, as `244d578`) |
+| `0dfea85` | Fixture-derived material and personal details removed from the tree | 50257915740 |
 
-Later commits change documentation only. The deployed application is `5c447ba`.
+Later commits change documentation only. The deployed application is the code of `9e4f3a0`; see [Release identity](#release-identity-and-public-repository).
 
 ## 7B. Unfamiliar-document evaluation
 
@@ -270,9 +277,12 @@ and the scan published 89 s after upload. A first local run had shown this case 
 no scheduler, so the scan did not resume within the wait. The script now waits up to 7 minutes. Locally, a small
 script stood in for the scheduler by calling the signed job endpoint, as production's database scheduler does.
 
-**Production overlap:** the strengthened script must be run once more by the owner, after deploying this commit.
-It reads 3 scan pages and asks 4 more questions. Until that run, production overlap stays **unobserved**; the
-production evidence so far is the 14-step run, which shows correct answers during processing but not timing.
+**Production overlap: observed.** The owner ran the strengthened script on production (build `5c447ba278eb`,
+2026-12-18 07:54–07:55 UTC). All six overlap checks passed. The scan was uploaded at 07:55:20.698 (server time). The
+three questions were stored at 07:55:21.318, 07:55:21.536 and 07:55:22.665, with the scan still Processing before and
+after, and the scan was published at 07:55:30.788. The same-client question used only the Ready invoice; the question
+about the unpublished scan found none of its text; the other practice used only its own agreement; after publication
+the scan was searchable, and the repeat reused its evidence.
 
 ### Layout-aware extraction
 
@@ -348,6 +358,70 @@ The architecture is unchanged: PDF.js layout first, and Gemini vision only for p
 fields stay missing with a warning. Conflicting readings stay for a person. Printed amounts are never replaced
 by recalculated ones.
 
+## Production release checks
+
+| Run (owner, production) | Build | Result |
+|---|---|---|
+| 2026-12-18 05:05–05:06 UTC | `9b39f152f09a` | 29/30: accounts 8/8, concurrency 14/14, model 7/8 (Meridian refused as unverified) |
+| 2026-12-18 07:54–07:55 UTC | `5c447ba278eb` | 31/36: accounts 8/8, concurrency 14/14, **overlap 6/6**, model 3/8 |
+
+The 31/36 report is kept as recorded (`release-check-5c447ba-31of36.json`, outside the repository, like every report
+holding statuses and timings only).
+
+### Diagnosis of the five misses on `5c447ba278eb`
+
+All five had `generation: "skipped"` and `unavailable: "busy"`: the model was **not called**. Production's model-call
+ledger (read-only) shows exactly 10 Gemini calls between 07:54:58.599 and 07:55:27.688 UTC: 6 chat and 4 page reads,
+every one HTTP 200 with a valid response. The app allows 10 model calls a minute across the service
+(`model_calls_per_minute`), and its chat reservation answers "busy" without calling Gemini once they are used. The
+script asked its model questions straight after the overlap step, inside that minute.
+
+| Check | Cause | Kind |
+|---|---|---|
+| Cedar late-page clause | Per-minute safeguard; no Gemini call | Test issue (pacing) |
+| Cedar paraphrase | Same | Test issue (pacing) |
+| Meridian seller, manufacturer, registration | Same | Test issue (pacing) |
+| Question on the new scan | Same | Test issue (pacing); the stricter check below then found two real defects |
+| Repeat reuses the answer | The first Cedar answer was refused, and a refusal is never cached | Dependent failure |
+
+Not the cause: Gemini quota or 429/503 (none in the ledger), timeouts, retrieval (Cedar's evidence included the
+agreement), answer versions, or cache rules (Cedar has no failed or processing document in production).
+
+### Fixes
+
+- **Release check (test).** A "busy" answer is retried after the minute has passed, at most twice; the wait is in
+  the report. The full run also lets the minute pass before the model questions. `--model-only` repeats the account
+  checks and asks only the eight model questions (about 5 Gemini calls). Every model check now names each requested
+  part and the file (and page) its claim must cite: Cedar "14 calendar days" from the agreement's page 13;
+  Meridian's seller Rivetlane from the invoice, manufacturer Arcbeam, and GSTIN `05DEMOX0105A1ZX` from the
+  registration scan, with any other GSTIN counted as wrong; the scan's handwritten note and its total, both from the
+  scan; and a repeat that reuses the same claims. Nothing was weakened: the old checks accepted any answer that
+  mentioned Arcbeam, or any status for the scan.
+- **Two answers shown as complete with one part (application).** Run locally with real Gemini, the stricter scan check
+  showed the question "What does the handwritten note say, and what is its total?" answered "complete" from the total
+  field alone. Answers from extracted fields now decline any question with "and" or a second question word, and leave
+  it to the model. The retrieval benchmark is unchanged on every quality measure. Answer version `source-bound-7`.
+- **Handwritten notes could never be found or quoted (application).** A note is stored holding only what was written,
+  so a question about "the handwritten note" shared no word with it. Migration `20261219040000_retrieve_annotations.sql`,
+  applied with the owner's approval, makes note passages searchable by "handwritten handwriting annotation". "Note" is
+  left out because it would match every credit note. The tested and hosted functions match by MD5, with unchanged
+  grants. A note was also never offered to the model. Now it may be quoted only whole, only for a question about
+  handwriting or notes, and an answer quoting it is always **partial, review required**, never cached. An unreadable
+  mark is never offered. Retrieval version `bm25-6`. A fixture-database test of a registration scan's note fails
+  on the old function and passes on the new.
+- **Meridian.** With real Gemini, one of three local runs was refused as unverified. Replaying that exact evidence
+  three times returned seller, manufacturer, and registrant GSTIN linked to Arcbeam each time, all accepted by the
+  checks. So the refusals are occasional model selections that the checks cannot verify, and a refusal is the
+  designed outcome. **Keeping valid claims as a partial answer was considered and not adopted.** An unverifiable
+  selection in a party question usually signals confused attribution, such as another party's GSTIN, and the
+  refused selection is not stored, so the change could not be shown safe on evidence.
+
+**Local verification** (real Gemini, `GEMINI_API_KEY_2`, local stack), `--model-only` after the fixes:
+- Passed: Cedar and the paraphrase (agreement, page 13), Juniper, the unsupported question, the citation.
+- Scan question: **partial, review required**, citing the note and the total from the scan.
+- Not passed locally: Meridian, refused once as above, and the repeat. The local Cedar client holds a failed test
+  file, and answers are not reused while one exists; production's Cedar has none.
+
 ## Concurrency, recovery and tenant isolation
 
 The local release check covered the 14 steps in two new practices, with independent sessions:
@@ -363,7 +437,7 @@ The local release check covered the 14 steps in two new practices, with independ
 
 Same-workspace index changes are protected separately, by the snapshot check (409 `index_changed`). That is
 covered by unit and CI tests, not by this cross-practice run. The local run was built from the working tree that
-became `a73a1c3`, while HEAD was `5e99eec` (its build id).
+became `cd2396b`, while HEAD was `c72d024` (its build id).
 
 ## Performance (local unless stated)
 
@@ -376,8 +450,9 @@ became `a73a1c3`, while HEAD was `5e99eec` (its build id).
 
 ## Limitations
 
-- Production overlap between queries and processing is not yet observed. The owner's production run predates the
-  overlap step; locally it was observed with real Gemini.
+- Gemini sometimes makes a selection the checks cannot verify (Meridian, about one run in three locally); the app
+  then refuses rather than answers. A model answer may also omit one part of a multi-part question without saying so.
+- Handwritten notes are quoted only for questions that mention handwriting or notes, and always need review.
 - Held-out extraction still misses side-by-side party panels (h4) and one right-aligned status (h2).
 - The benchmark is small and synthetic, and shares its author with the code. Oracle acceptance measures the
   checks, not a model's choices.
@@ -386,19 +461,17 @@ became `a73a1c3`, while HEAD was `5e99eec` (its build id).
 - Processing health is per practice; there is no service-wide view or alerting.
 - The release-check practices remain in the owners' lists after a run. Practices cannot be deleted in this version.
 
-## Release identity and public candidate
+## Release identity and public repository
 
-- **Private development main:** `5c447ba` deployed; documentation commits after it are listed in the final message.
-- **Deployed build id:** `5c447ba278eb`.
-- **Public candidate:** regenerated from the final tree by the same sanitization rules. It has its own history (none
-  yet), so its commit will differ from the private one. Correspondence is by the source manifest (path, size,
-  SHA-256 for every file, plus the list of withheld files): [`phase-7-source-manifest.json`](phase-7-source-manifest.json),
-  kept in the private repository only. The candidate is rebuilt from the final private commit; its source commit,
-  Git tree and file count are in that manifest and in the final message to the owner. It is staged, not committed.
-  It is verified on its own: fresh `npm ci`, typecheck, lint, unit tests, production
-  build with placeholder configuration, synthetic generation reproducing the fixtures byte for byte, the synthetic
-  evaluation, 47 Markdown files with no broken links, and a secret and privacy scan. The scan's one match is the
-  audit's PowerShell example, a pattern, not an address. 16 paths are withheld or stubbed as before: the fixture
-  OCR transcriptions, 8 fixture screenshots, and the full register transcription.
-- **Outstanding publication actions (owner):** run the release check on production; supply or confirm the GitHub
-  noreply identity; approve publication. The private repository stays private.
+- **Repository:** `prachi7104/Practice-Desk` on GitHub, now **public**. With the owner's approval its history was
+  rewritten and force-pushed (with a lease on the previous head) to remove `evaluation/answers/` (saved model
+  transcriptions of fixture scans), 8 fixture screenshots, the full register transcription (now an empty generated
+  stub), the owner's full name in two design files, a local path, and the personal email address on all 93 commits.
+  Commits now use the GitHub noreply address. The final tree was byte-identical before and after the rewrite. Commit
+  ids in this repository's documents were updated to the rewritten ids. Build ids that `/api/health` reported for
+  deployments made before the rewrite (`9b39f152f09a`, `5c447ba278eb`, `244d5788c6e9`) name the pre-rewrite commits
+  of the same code. A local backup of the old history is kept outside the repository, and no other branch exists on
+  GitHub.
+- **Deployed build id:** given in the final message, from `/api/health` after the redeploy of the rewritten head.
+- **Public candidate:** the separate sanitized copy is no longer needed; the repository itself is the public one.
+  [`phase-7-source-manifest.json`](phase-7-source-manifest.json) records that candidate as it was built.
