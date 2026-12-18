@@ -46,3 +46,4 @@ next-env.d.ts
 /supabase/.branches
 /.demo-credentials*
 /test-results
+release-check*.json
