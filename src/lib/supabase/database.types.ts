@@ -794,6 +794,7 @@ export type Database = {
           width: number
         }[]
       }
+      practice_metrics: { Args: { p_actor: string; p_firm: string }; Returns: Json }
       publish_document: {
         Args: {
           p_chunk_count: number

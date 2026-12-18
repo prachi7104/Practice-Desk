@@ -5,10 +5,12 @@ import { AppShell } from "@/components/app/app-shell";
 import { DocumentHealth, MetricCard } from "@/components/app/document-metrics";
 import { Greeting } from "@/components/app/greeting";
 import { NewClientButton } from "@/components/app/new-client-button";
+import { ProcessingHealth } from "@/components/app/processing-health";
 import { LayeredSquares } from "@/components/brand/artwork";
 import { MANAGERS, requireFirm, requireUser } from "@/lib/auth/guards";
 import { guardPage } from "@/lib/auth/page";
 import { getPracticeOverview } from "@/lib/documents/overview";
+import { getPracticeMetrics } from "@/lib/metrics/queries";
 import { listWorkspaces } from "@/lib/tenancy/queries";
 
 export const metadata: Metadata = { title: "Practice overview" };
@@ -19,6 +21,8 @@ export default async function FirmPage({ params }: PageProps<"/firms/[firmId]">)
   const [user, workspaces] = await Promise.all([requireUser(), listWorkspaces(firm.id)]);
   const { firstName, summary, clients } = await getPracticeOverview(firm.id, userId, workspaces);
   const manages = MANAGERS.includes(role);
+  // Only owners and admins see processing health; the database refuses anyone else as well.
+  const metrics = manages ? await getPracticeMetrics(userId, firm.id) : null;
 
   return (
     <AppShell email={user.email} firm={firm} role={role} workspaces={workspaces} active="overview">
@@ -73,6 +77,7 @@ export default async function FirmPage({ params }: PageProps<"/firms/[firmId]">)
             </ul>
           )}
         </section>
+        {metrics && <ProcessingHealth metrics={metrics} />}
         {manages && (
           <section id="practice-settings" aria-labelledby="settings-heading" className="scroll-mt-20 border-t pt-5">
             <h2 id="settings-heading" className="font-display text-lg font-bold">Practice settings</h2>

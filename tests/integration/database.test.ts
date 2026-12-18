@@ -169,8 +169,9 @@ it("[9] ordinary users cannot call the privileged functions, even naming a real 
       db.rpc("reserve_model_call", { p_job: randomUUID(), p_lease: randomUUID(), p_purpose: "page", p_model: "m", p_page: 1 }),
       db.rpc("reserve_chat_call", { p_actor, p_workspace: world.workspaces.juniper, p_model: "m" }),
       db.rpc("finish_model_call", { p_call: randomUUID(), p_outcome: "ok", p_status: 200, p_tokens_in: 1, p_tokens_out: 1, p_ms: 1, p_retry_seconds: 0 }),
+      db.rpc("practice_metrics", { p_actor, p_firm }),
     ]);
-    expect(attempts.map(({ error }) => error?.code)).toEqual(Array(21).fill("42501"));
+    expect(attempts.map(({ error }) => error?.code)).toEqual(Array(22).fill("42501"));
     // The internal tables are in a schema the Data API does not serve at all.
     for (const table of ["jobs", "uploads", "storage_cleanup", "limits", "output_usage", "model_calls"]) expect((await db.schema("private" as "public").from(table as "profiles").select("*")).error).toBeTruthy();
   }
@@ -212,6 +213,7 @@ describe("[11] the mutation functions check the actor's role themselves", () => 
       expect((await admin.rpc("revoke_invite", { p_actor, p_firm, p_invite: randomUUID() })).error).toMatchObject({ code, message: code === "PD403" ? "forbidden" : "not_found" });
       expect((await admin.rpc("create_invite", { p_actor, p_firm, p_role: "client", p_workspace: world.workspaces.juniper, p_token_hash_hex: hash() })).error?.code).toBe(code);
       expect((await admin.rpc("list_invites", { p_actor, p_firm })).error?.code).toBe(code);
+      expect((await admin.rpc("practice_metrics", { p_actor, p_firm })).error?.code).toBe(code);
     }
   });
 
@@ -230,6 +232,32 @@ describe("[11] the mutation functions check the actor's role themselves", () => 
     const p_firm = world.firms.a;
     expect((await admin.rpc("set_member_role", { p_actor, p_firm, p_user: world.people.adminA.id, p_role: "owner" })).error?.code).toBe("PD403");
     expect((await admin.rpc("set_member_role", { p_actor, p_firm, p_user: p_actor, p_role: "client" })).error?.code).toBe("PD403");
+  });
+});
+
+describe("practice metrics", () => {
+  it("refuse a forged practice or actor the same way as a practice the actor is not in", async () => {
+    const owner = world.people.ownerA.id;
+    expect((await admin.rpc("practice_metrics", { p_actor: owner, p_firm: randomUUID() })).error?.code).toBe("PD404");
+    expect((await admin.rpc("practice_metrics", { p_actor: randomUUID(), p_firm: world.firms.a })).error?.code).toBe("PD404");
+    expect((await admin.rpc("practice_metrics", { p_actor: owner, p_firm: world.firms.b })).error?.code).toBe("PD404");
+  });
+
+  it("count only the practice's own documents, and hold numbers and a timestamp only", async () => {
+    const counts = async (firm: string) => JSON.parse(await sql(`select status::text, count(*)::int as n from public.documents where firm_id = '${firm}' group by 1`)) as { status: string; n: number }[];
+    for (const [actor, firm] of [[world.people.ownerA.id, world.firms.a], [world.people.adminA.id, world.firms.a], [world.people.ownerB.id, world.firms.b]] as const) {
+      const { data, error } = await admin.rpc("practice_metrics", { p_actor: actor, p_firm: firm });
+      expect(error).toBeNull();
+      const metrics = data as { generatedAt: string; documents: Record<string, unknown> };
+      for (const status of ["queued", "processing", "ready", "failed"]) {
+        expect(metrics.documents[status]).toBe((await counts(firm)).find((row) => row.status === status)?.n ?? 0);
+      }
+      const leaves: unknown[] = [];
+      const walk = (value: unknown): void => { if (value && typeof value === "object") Object.values(value).forEach(walk); else leaves.push(value); };
+      walk({ ...metrics, generatedAt: undefined });
+      expect(leaves.every((leaf) => leaf === undefined || leaf === null || typeof leaf === "number")).toBe(true);
+      expect(JSON.stringify(data)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-|@|\.pdf/i);
+    }
   });
 });
 
