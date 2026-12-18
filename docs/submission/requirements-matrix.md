@@ -94,7 +94,7 @@ exists but was not shown in that setting.
 | Repository and commit SHA | Public repository `prachi7104/Practice-Desk`, main; deployed commit `1a0dfca`, build `1a0dfcaa29e1` | Done | Commits after `1a0dfca` change documentation only |
 | HLD and LLD folders | [HLD](../../HLD/README.md), [LLD](../../LLD/README.md) | Met | |
 | Tests and evaluation | [Evaluation](evaluation.md), CI on every push | Met | Queue tests need a database no worker uses, so they run only in CI |
-| Tool disclosure, no credentials committed | [README](../../README.md#built-with); [preflight](../reports/phase-6-submission-preparation.md#security-preflight) | Met | |
+| Tool disclosure, demo logins, no keys committed | [README](../../README.md#ai-and-tool-disclosure): Gemini and Claude Code. Codex and ChatGPT were also used; see the [interface](../reports/phase-5-integration.md) and [chat](../reports/phase-4-integration.md) reports. No service keys: [preflight](../reports/phase-6-submission-preparation.md#security-preflight) | Met | The five temporary demo logins are published in the README on purpose |
 
 ## Gaps
 

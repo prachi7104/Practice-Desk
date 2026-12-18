@@ -230,6 +230,26 @@ therefore delays only that firm. A busy firm still waits for its own turn, which
 | Queue in Postgres | No message broker | Throughput limited by the app's function time until workers are separated |
 | Free plans | Nothing to pay | Quotas, a database that pauses after a week, and two workers
 
+## Deployment and configuration
+
+| Variable | Where | Needed |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Browser and server | Yes |
+| `SUPABASE_SECRET_KEY` | Server only | Yes |
+| `GEMINI_API_KEY` | Server only | No. Without it digital PDFs work, scans fail with `model_not_configured`, clear structured values are answered from extracted fields, and other questions show ranked evidence |
+| `GEMINI_MODEL` | Server only | No; defaults to `gemini-3.5-flash-lite` |
+| `JOB_RUNNER_SECRET` | Server and Vault, set by `npm run scheduler:configure` | No; without it only uploads start the worker |
+
+**Scheduler.** Uploads start their own processing. To add the once-a-minute schedule that also finishes interrupted
+work, link the Vercel project (`npx vercel link`), run `npm run scheduler:configure -- https://your-app.vercel.app`,
+then deploy. It creates and stores a secret without showing it.
+
+**Deploy.** Migrations go first (`npm run db:push`), then
+`npx vercel deploy --prod --build-env BUILD_COMMIT=$(git rev-parse HEAD)`, so `/api/health` names the commit.
+
+**Demo data.** `npm run seed:demo` adds two example practices and writes their logins to `.demo-credentials.json`,
+which Git ignores.
+
 ## Known limits
 
 - Unverified emails, no ownership transfer, no member or document removal, and no audit log.

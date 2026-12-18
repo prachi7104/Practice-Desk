@@ -1,7 +1,7 @@
 # Demo guide
 
 A 5–10 minute walkthrough of the live app at **https://practice-desk-sable.vercel.app**. Sign-in details for
-each role are in the private submission form, never in this repository.
+each role are in the [README](../../README.md#demo-credentials). They are temporary demo accounts.
 
 ## What is already there
 
