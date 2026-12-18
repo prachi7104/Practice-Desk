@@ -1,5 +1,7 @@
 # Practice Desk final independent submission audit
 
+> **Later:** the findings below were addressed in the [final remediation](final-remediation.md) and [Phase 7](phase-7-competitive-hardening.md). This audit's text and results are kept as written.
+
 **Verdict: HOLD — RELEASE BLOCKERS FOUND.**
 
 The app passed the targeted checks listed below. The submission still needs a public repository and an exact public release reference. The current history contains a personal mailbox in commit metadata. Resolve the mailbox exposure before changing visibility. Review publication permission for the tracked fixture transcriptions at the same time. No application change, push, merge, deploy, visibility change, or hosted Supabase write was made.

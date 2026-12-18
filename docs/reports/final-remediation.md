@@ -1,5 +1,7 @@
 # Final remediation and publication preparation
 
+> **Later:** the remediation was committed as `6848fd1` and deployed with Phase 7 (`549ee7d`). See the [Phase 7 report](phase-7-competitive-hardening.md). The results below are kept as written. The sanitized candidate described here was regenerated in Phase 7.
+
 Date: 2026-12-17. Response to the [final audit](final-audit.md) (verdict HOLD) and to the grounding findings of the
 offline [retrieval experiment](../../evaluation/retrieval-experiment/README.md).
 

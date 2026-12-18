@@ -317,7 +317,7 @@ notes. Every value carries a `source` (page, line range, box, `approx`) or `null
 ## Search and answers
 
 Code: `src/lib/retrieval` (query terms, evidence assembly), `src/lib/answers` (prompt, provider, grounding,
-source wording), `src/lib/chat` (workflow, database calls, types). SQL: migrations `040000`–`060000`.
+source wording), `src/lib/chat` (workflow, database calls, types). SQL: migrations `040000`–`060000` and `20261219020000` (named-document ranking).
 
 - **Query** (`query.ts`): English stems of the question, a short expansion list (supplier → seller, vendor;
   deadline → within, days; and so on), exact identifiers such as GSTINs and invoice numbers, requested roles, and
@@ -325,11 +325,23 @@ source wording), `src/lib/chat` (workflow, database calls, types). SQL: migratio
 - **Ranking** (`chat_retrieve`): builds a vector for every published table row, clause, paragraph block and fact
   of the chosen Ready documents, reusing the stored `chunks.search` vectors. BM25 with k1 = 1.2 and b = 0.75 over
   that set, plus weight for exact identifiers, file-name words, roles and deadline wording; each further item
-  from the same page is discounted slightly, so one page cannot fill the list. The best 32 are kept, with up to 12 linked facts: a manufacturer fact
+  from the same page is discounted slightly, so one page cannot fill the list. Every item of a document that
+  prints an exact identifier the question names gets +3, so in a client with many similar invoices "the total of
+  CAP-0037" ranks CAP-0037's total above the others' (`bm25-4`). The best 32 are kept, with up to 12 linked facts: a manufacturer fact
   brings registrant facts with the same printed name from other documents. Each item carries its heading or
   table header and its page, lines and box.
 - **Evidence** (`assemble.ts`): at most 8 items and 9,200 characters, keeping distinct documents and the
   context each item needs.
+- <a id="answers-from-facts"></a>**Answers from facts** (`deterministic.ts`): before any model call, a question
+  asking for one structured value of one named document is answered from its published facts. The document is
+  named by a printed invoice, bill or credit-note number found as a reference fact in the evidence, or chosen in
+  the interface. The value is a party role ("seller", "who issued"), the GSTIN of a named party, the printed
+  total (a label classified as a total, never a subtotal or a recalculated sum) or the original invoice of a
+  credit note. It answers only when exactly one distinct value is present, none is marked for review, and the
+  selection passes the same `validateAnswer` checks as a model's selection with status `answered` and no
+  uncertainty. Otherwise it declines and the model is asked as before. A missing value is never shown as 0.
+  The result has `generation: "deterministic"` and is cached like any checked answer. With no model configured,
+  quota exhausted or the model failing, these questions are still answered; others keep the evidence-only reply.
 - **Model** (`prompt.ts`, `provider.ts`): the question and the numbered items, with an instruction that the items
   are data. The schema allows only `selections`: `kind` (excerpt or fact), `evidenceId`, a `wording` the server
   uses only to find the sentence, and an optional `roleEvidenceId`. `responseMimeType` is JSON, one call, 20 s.
@@ -337,7 +349,9 @@ source wording), `src/lib/chat` (workflow, database calls, types). SQL: migratio
   of its item. Instructions in the source are never eligible. Matching ignores spacing and typographic
   punctuation and accepts number words up to twenty and month-name or ISO dates, but numbers, units, calendar or
   business days, negation and before/after must agree. A fact choice is rendered from the fact's own value and
-  role. A manufacturer's GSTIN from another document needs a manufacturer fact and a registrant fact with the
+  role. When the question names a document number, a fact is accepted only from a document that prints that
+  number (or, for a linked registration, from the document linking to it), and a document number the question
+  already states is never its answer. A manufacturer's GSTIN from another document needs a manufacturer fact and a registrant fact with the
   same printed name, both cited. One failed choice withholds the whole answer (`unavailable: "unverified"`).
   A party value marked for review makes the answer `partial`, which is shown but not cached.
 - **Compatibility** (`compatibility.ts`): a verified source must also fit the question, using general language
@@ -367,7 +381,7 @@ source wording), `src/lib/chat` (workflow, database calls, types). SQL: migratio
   is cacheable like any verified answer. Differently worded disagreements are not recognised; they stay visible
   as evidence.
 - **Cache key**: SHA-256 of firm, workspace, document or none, normalised question and `RETRIEVAL_VERSION`
-  (`bm25-3`). The answer key adds the model and `ANSWER_VERSION` (`source-bound-4`; older cached answers are withheld). Each entry stores its
+  (`bm25-4`). The answer key adds the model and `ANSWER_VERSION` (`source-bound-5`; older cached answers are withheld). Each entry stores its
   snapshot: `index_version` and an MD5 of every visible document's id, status and generation. A lookup, a
   retrieval and a save each compare it with the current one. Evidence is reused even after a model failure;
   an answer only when validated, complete and every document is Ready.
@@ -382,6 +396,23 @@ source wording), `src/lib/chat` (workflow, database calls, types). SQL: migratio
 - **Model failure**: Google's 429 → `rate_limit` (per minute) or `quota` (per day); any other HTTP error →
   `provider`; our own budget refusing the call → `quota` or `busy`; 20 s → `timeout`; a blocked, cut-off or
   malformed reply → `invalid_response`. The result keeps the ranked evidence, and the call is finished in the shared ledger.
+
+## Processing health
+
+`public.practice_metrics(p_actor, p_firm)` (migration `20261219010000`) is a security-definer read that only the
+server may call. It starts with the same manager check as the write functions, so an accountant or client gets
+403 (`PD403`), and a practice the actor is not in, or a made-up id, gets 404 (`PD404`). It returns counts and
+timings for that practice only, never names, ids, file names or text, and not the service-wide model budget:
+
+| Group | Values | Window and denominator |
+|---|---|---|
+| `documents` | queued, processing, ready, failed, waiting to retry, oldest queued age, failures by stage | Now; all of the practice's documents |
+| `last24h` | documents made Ready, failed, needing more than one attempt; median and slowest upload-to-Ready, median processing time | Rolling 24 hours; documents that finished in it |
+| `modelCalls` | today and the practice's own daily limit; for documents, for questions, unsuccessful, median duration | "Today" is the provider's day (midnight Pacific), as for the limit; the rest rolling 24 hours |
+| `questions` | asked; evidence reused; answer reused; answered from facts; model answers; median and 90th-percentile time | Rolling 24 hours; questions with a recorded result |
+
+`GET /api/firms/:firmId/metrics` returns it, and the Practice overview shows it to owners and admins as a
+"Processing health" panel. Nothing is stored for it; it reads the existing tables.
 
 ## Inspector and export
 
@@ -431,13 +462,14 @@ source wording), `src/lib/chat` (workflow, database calls, types). SQL: migratio
 | `/api/internal/jobs/run` | POST | The scheduler's signature |
 | `/api/invites/redeem` | POST | Signed in |
 | `/api/auth/signout` | POST | Anyone |
-| `/api/health` | GET | Public; reports only whether the database answers |
+| `/api/firms/:firmId/metrics` | GET processing health | Owner, admin (checked again in `practice_metrics`) |
+| `/api/health` | GET | Public; whether the database answers, and the build's commit (12 hex characters) |
 
 `POST /api/workspaces/:workspaceId/chat` takes `{ "question": string ≤ 500, "documentId"?: uuid }` and returns
 201 `{ "message": { id, question, documentId, createdAt, result } }`. `result` has `status` (`answered`,
 `partial`, `conflict`, `not_found`, `incomplete` or `unavailable`; see [Conflicting sources](#conflicting-sources)), `answer` (rendered claims, each with its
 citations), up to 8 `evidence` items, `unavailable` (why no answer: `timeout`, `rate_limit`, `quota`, `busy`,
-`provider`, `invalid_response`, `unverified`), `retrieval` and `generation` (`fresh`, `reused` or `skipped`), the
+`provider`, `invalid_response`, `unverified`), `retrieval` (`fresh` or `reused`) and `generation` (`fresh`, `reused`, `skipped` or `deterministic`), the
 `ready`, `processing` and `failed` counts, and `elapsedMs`. 409 `index_changed` means ask again. `GET` returns
 `{ "messages": [...] }`: the last 20, oldest first.
 

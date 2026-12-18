@@ -75,22 +75,26 @@ be safe even if that key is used directly. That single fact drives most of this 
    and the ranking version. An entry counts only if its snapshot still matches. A cached answer also needs the
    same model and answer version.
 4. **Search.** BM25 ranks rows, clauses, paragraph blocks and facts, with extra weight for exact identifiers,
-   named roles (seller, manufacturer), deadlines and document titles. A row or clause brings its heading or
+   named roles (seller, manufacturer), deadlines and document titles, and for every passage of a document that
+   prints an identifier the question names. A row or clause brings its heading or
    table header for context. If the question asks for a manufacturer's GSTIN, facts that name the same printed
    party in another document are added (a registration certificate, for example). At most 8 items and 9,200
    characters go on.
-5. **Model.** Gemini sees only those numbered items, never earlier questions, and returns which items answer the
+5. **Answer from facts.** If the question asks for one structured value (a party, a GSTIN, the printed total, the
+   original invoice) of one named document, and exactly one unflagged value is in the evidence, the server answers
+   from that fact through the same checks as step 7, with no model call. Otherwise:
+6. **Model.** Gemini sees only those numbered items, never earlier questions, and returns which items answer the
    question. It writes no answer text the person will see.
-6. **Check and render.** The server accepts a choice only if the whole source sentence, or the checked value, is
+7. **Check and render.** The server accepts a choice only if the whole source sentence, or the checked value, is
    there and agrees on numbers, dates, units, negation and before/after. The answer is built from the source
    sentence or value, each with a link to its page, lines and box at that reading of the document. If any choice
    fails, no answer is shown and nothing is cached; the ranked passages still are.
-7. **Save.** The message, and the answer if it is complete and every document is Ready, are saved in one
+8. **Save.** The message, and the answer if it is complete and every document is Ready, are saved in one
    transaction that first checks the snapshot again under a lock that publishing also takes. If a document was
    published meanwhile, the person is asked to ask again.
 
-If Gemini is busy, out of quota or slow, the answer says so and shows the ranked passages; the next question tries
-again. A model call is counted against the shared daily budget before it is made.
+If Gemini is busy, out of quota, slow or not configured, questions answered from facts still are; others say so
+and show the ranked passages, and the next question tries again. A model call is counted against the shared daily budget before it is made.
 
 ## Tenancy and trust boundaries
 
@@ -128,6 +132,8 @@ person's assignment itself, and so does the policy. Tests break the policy on pu
 | One free model, no paid fallback | Free plans only; one behaviour to explain | A busy day can delay scans until the quota resets |
 | Count model calls in the database before calling | Parallel workers cannot overspend the free quota | One extra database call per model call |
 | Search with BM25 inside Postgres | No extra service or index to keep in step; access and snapshot checks sit next to the ranking | Word matching only; statistics are computed per question (see Scale) |
+| Answer single structured values from facts, before the model | No model call, so they work without a key or quota and are faster; the same checks apply | Narrow: one value of one named document; anything else goes to the model |
+| Keep BM25 after a 46-question benchmark | Held-out recall@8 21/22 at a 20 ms local median; the measured hybrid gain does not yet justify vectors on the free tier ([benchmark](../evaluation/retrieval/README.md)) | Questions with no shared words still miss (1 of 22 held-out) |
 | The model picks sources, the server writes the answer | A model cannot misquote a deadline or swap two GSTINs if it writes no text | Answers read like quotations; a question needing reasoning across sources gets passages, not an answer |
 | Cache bound to a snapshot, not a clock alone | A newly published reading can never be answered from an older one | Any publish in a workspace clears its reuse |
 | Citations name the reading they came from | A link from an old answer cannot highlight a newer page | Old answers show "Citation superseded" after a document is read again |
@@ -160,9 +166,9 @@ Planning assumptions: 1,000 firms, 5,000 accountants with 2,000 active a day, 20
 
 | | Measured on the prototype (free plans) | Estimate for the planning load |
 |---|---|---|
-| Documents | 15 fixtures uploaded together: 298.8 s to all Ready with 2 workers; one digital PDF 1.7–22 s, one scan 8–35 s, including queueing | 20,000 a day, mostly in an 8-hour working day: about 0.7 a second, several times that at month-end |
+| Documents | 50 unique synthetic digital PDFs in one client (local stack): all Ready 21.7 s after the first of three selections, 51st refused ([capacity run](../evaluation/capacity/README.md)). 15 fixtures uploaded together: 298.8 s to all Ready with 2 workers; one digital PDF 1.7–22 s, one scan 8–35 s, including queueing | 20,000 a day, mostly in an 8-hour working day: about 0.7 a second, several times that at month-end |
 | Pages read by the model | 7 calls for the 15 fixtures | If 30% of 60,000 pages are scans: about 18,000 calls a day |
-| Questions | Ranking 88–109 ms; answer with a model call 3.7–5.3 s; reused answer 83 ms | 40,000 a day; at a 50% reuse rate about 20,000 model calls |
+| Questions | Ranking 88–109 ms; answer with a model call 3.7–5.3 s; reused answer 83 ms. Retrieval benchmark (local, 9 synthetic documents): median 20 ms. Answered from facts, no model: 128–183 ms (local) | 40,000 a day; at a 50% reuse rate about 20,000 model calls |
 | Workers | 2 at once, 1 per firm | At about 10 s a document, 7–10 busy workers on average and 20–30 at peaks |
 
 The estimates are arithmetic from these assumptions, not load tests.
@@ -184,7 +190,9 @@ The estimates are arithmetic from these assumptions, not load tests.
 
 ### Signals to watch
 
-All are queries over tables that already exist. No dashboard or alerting is built.
+All are queries over tables that already exist. Each practice's owners and admins see the first four for their
+own practice in **Processing health** on the overview ([LLD](../LLD/README.md#processing-health)); there is no
+service-wide dashboard and no alerting.
 
 | Signal | Source | Act when |
 |---|---|---|

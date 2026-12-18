@@ -159,6 +159,21 @@ checked locally in the same way during the final remediation
    temporarily unavailable" with the reason, and still shows the ranked passages. In that case there is no model
    answer to show. Questions per person (40) and per practice (100) a day are also capped.
 
+## G. Answers from extracted fields, and processing health (1 min)
+
+1. **No model needed.** In Juniper Transit ask "Who is the seller on invoice NST-441?". A question for one value of
+   one named document (a party, a GSTIN, the printed total, the original invoice of a credit note) is answered
+   from the document's extracted fields when exactly one clear value is there. The badge says **From extracted
+   fields**, and no model call is made, so it works even when the model is unavailable. Anything less certain goes
+   to the model as before. The fields must still pass the same checks, and a missing value is never shown as 0.
+2. **Processing health.** As owner or admin, the practice **Overview** ends with a Processing health panel. It shows
+   what is waiting, failures by stage, upload-to-Ready time, the practice's model calls today against its own
+   limit, how many questions were answered without a new model call, and answer times. It covers this practice
+   only, and the accountant and client user do not see it.
+
+Practices named "Release check A …" or "Release check B …" may appear in the owners' lists. They were created
+by the release check (`scripts/verify-release.mjs`) and hold only synthetic files.
+
 ## If something looks wrong
 
 - **The database is paused.** The free plan pauses after a week without use; `/api/health` then reports it.
