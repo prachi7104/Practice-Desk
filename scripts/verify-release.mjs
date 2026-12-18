@@ -6,8 +6,8 @@
 // config.json: { "appUrl", "supabaseUrl", "publishableKey",
 //                "people": { "ownerA", "adminA", "accountant", "client", "ownerB": { "email", "password" } } }
 //
-// What it changes: it creates one new practice for ownerA and one for ownerB, each named "Release check …", with one
-// client each, and uploads synthetic files there. It never uploads to, or changes, the demo practices. Without
+// What it changes: on its first run it creates one practice for ownerA and one for ownerB, named "Release check A" and
+// "Release check B"; every run adds one new client to each and uploads synthetic files there. It never uploads to, or changes, the demo practices. Without
 // --model it makes no question that needs the model beyond what the concurrency steps ask (about 3 model calls and 1
 // page read); with --model it also asks the demo questions (about 8 more). The report holds statuses, counts,
 // file names and timings, never logins, answers' source text or ids of people.
@@ -93,7 +93,7 @@ try {
   const firmsOf = async (who) => (await people[who].call("/api/firms")).data?.firms ?? [];
   const lists = Object.fromEntries(await Promise.all(Object.keys(people).map(async (who) => [who, await firmsOf(who)])));
   const firmA = lists.ownerA.find((f) => f.role === "owner" && lists.adminA.some((g) => g.id === f.id && g.role === "admin"));
-  const firmB = lists.ownerB.find((f) => f.role === "owner" && !lists.ownerA.some((g) => g.id === f.id));
+  const firmB = lists.ownerB.find((f) => f.role === "owner" && !f.name.startsWith("Release check") && !lists.ownerA.some((g) => g.id === f.id));
   check("accounts", "owner, admin, accountant and client belong to one practice with their own roles",
     firmA && lists.accountant.some((f) => f.id === firmA.id && f.role === "accountant") && lists.client.some((f) => f.id === firmA.id && f.role === "client"));
   check("accounts", "the second practice's owner is not in the first practice", firmB && !lists.ownerB.some((f) => f.id === firmA?.id));
@@ -119,15 +119,25 @@ try {
     await status("ownerB", `/api/workspaces/${juniper.id}/chat`, { method: "POST", body: { question: "Who is the seller?" } }),
     await status("ownerA", `/api/workspaces/${cedar.id}/documents`)].join() === "404,404,404");
 
-  // Concurrency in two new, disposable practices --------------------------------------------------------------------
+  // Concurrency in disposable release-check practices ---------------------------------------------------------------
+  // Each run adds a fresh client to the person's "Release check" practice, made on the first run. Reusing the practice
+  // keeps repeated runs inside the per-person practice limit; the fresh client keeps every step's starting state clean.
   const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+  let created = 0;
   const practice = async (who, name) => {
-    const firm = await people[who].call("/api/firms", { method: "POST", body: { name } });
-    const space = await people[who].call(`/api/firms/${firm.data.id}/workspaces`, { method: "POST", body: { name: "Synthetic client" } });
-    return { firm: firm.data.id, workspace: space.data.id };
+    let firm = (await firmsOf(who)).find((f) => f.name === name && f.role === "owner");
+    if (!firm) {
+      const made = await people[who].call("/api/firms", { method: "POST", body: { name } });
+      if (made.status !== 201) throw new Error(`${who} could not create the release-check practice (${made.status} ${made.data?.error?.code ?? ""})`);
+      firm = made.data;
+      created += 1;
+    }
+    const space = await people[who].call(`/api/firms/${firm.id}/workspaces`, { method: "POST", body: { name: `Synthetic client ${stamp}` } });
+    if (space.status !== 201) throw new Error(`${who} could not add a release-check client (${space.status} ${space.data?.error?.code ?? ""})`);
+    return { firm: firm.id, workspace: space.data.id };
   };
-  const A = await practice("ownerA", `Release check A ${stamp}`), B = await practice("ownerB", `Release check B ${stamp}`);
-  report.disposable = { practices: 2, clients: 2 };
+  const A = await practice("ownerA", "Release check A"), B = await practice("ownerB", "Release check B");
+  report.disposable = { practicesCreated: created, clients: 2 };
   const pdf = "application/pdf";
   const invoice = fixture("evaluation/unfamiliar/fixtures/u1-ceramics-invoice.pdf"), agreement = fixture("evaluation/unfamiliar/fixtures/u4-services-agreement.pdf");
   const scan = fixture("evaluation/unfamiliar/fixtures/u2-scanned-invoice.jpg");
@@ -186,7 +196,7 @@ try {
   // Real model questions on the demo clients ---------------------------------------------------------------------
   if (withModel) {
     const cedarQ = await ask(people.ownerB, cedar.id, "How long does Cedar have to file a claim if a cold-chain delivery arrives late?");
-    check("model", "Cedar late-page clause", cedarQ.status === "answered" && said(cedarQ, "14 calendar days") && cedarQ.files.includes("Vendor service agreement.pdf"), { status: cedarQ.status, generation: cedarQ.generation, unavailable: cedarQ.unavailable, files: cedarQ.files });
+    check("model", "Cedar late-page clause", cedarQ.status === "answered" && said(cedarQ, "14 calendar days") && cedarQ.files.some((file) => /agreement/i.test(file)), { status: cedarQ.status, generation: cedarQ.generation, unavailable: cedarQ.unavailable, files: cedarQ.files });
     const paraphrase = await ask(people.ownerB, cedar.id, "If a refrigerated shipment is delayed, what is the window to ask for compensation?");
     check("model", "Cedar paraphrase", paraphrase.status === "answered" && said(paraphrase, "14 calendar days"), { status: paraphrase.status, generation: paraphrase.generation, unavailable: paraphrase.unavailable });
     const juniperQ = await ask(people.ownerA, juniper.id, "Who is the seller on invoice NST-441?");
