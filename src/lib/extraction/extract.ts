@@ -14,7 +14,7 @@ import {
 export function extract(pages: StoredPage[]): Extraction {
   const blocks = textBlocks(pages);
   const tables = placedTables(pages);
-  const pairs = labelledValues(blocks, tables);
+  const pairs = labelledValues(blocks, tables, pages);
   const title = findTitle(pages);
   const type = classify(title.value ?? "", blocks, tables, pairs);
 
@@ -234,7 +234,10 @@ function readItems(tables: PlacedTable[]): { rows: Item[]; totals: Total[] } {
       const source = placed.source(at);
       const filled = cells.filter((cell) => cell !== null);
       const label = filled[0] ?? "";
-      const kind = filled.length <= 3 && get("quantity") === null && get("unitPrice") === null ? totalKind(label) : null;
+      // A totals line inside the table: no quantity or price, or no description at all with only a label and an amount
+      // ("Value of supply … -3,084.00" may start under the quantity column). An item always has a description.
+      const totalsLine = (get("quantity") === null && get("unitPrice") === null) || (get("description") === null && readNumber(label) === null);
+      const kind = filled.length <= 3 && totalsLine ? totalKind(label) : null;
       const printed = readNumber(filled.at(-1));
       if (kind && printed) { totals.push({ kind, label: clip(label, 100), value: printed, review: Boolean(table.hand), source }); return; }
       if (filled.length < 2) return; // a group heading inside the table; it stays in the transcription

@@ -8,6 +8,7 @@ import { buildPassages } from "@/lib/processing/passages";
 import { reader } from "@/lib/processing/reader";
 import { studioInvoice, worksInvoice } from "../layouts";
 import { storedPage } from "../pages";
+import { makePdf } from "../pdf";
 
 const read = (...pages: StoredPage[]) => extractionSchema.parse(extract(pages));
 const codes = (pages: StoredPage[]) => read(...pages).warnings.filter(({ severity }) => severity === "review").map(({ code }) => code);
@@ -45,6 +46,41 @@ describe("layouts unlike the supplied samples", () => {
     // "02.05.2026" could be February or May. It is kept as printed and not guessed.
     expect(result.invoice!.date).toMatchObject({ value: "02.05.2026", review: true });
     expect(result.warnings).toMatchObject([{ code: "ambiguous_field" }, { code: "line_mismatch", reported: "64.00", calculated: "54.00", difference: "10.00", sources: [{ page: 1, line: 17 }] }]);
+  });
+});
+
+describe("labels and values far apart", () => {
+  const at = (x: number, y: number, text: string) => ({ x, y, text });
+  it("pairs a label column with a value column on the same row", async () => {
+    const pages = await readFile(makePdf([{ text: [
+      at(50, 60, "Certificate of GST Registration"),
+      at(50, 120, "Legal Name"), at(280, 120, "Quarrystone Pottery LLP"),
+      at(50, 140, "GSTIN"), at(280, 140, "19AAQFQ1188D1ZB"),
+      at(50, 160, "Registration status"), at(280, 160, "Active"),
+    ] }]));
+    const result = read(...pages);
+    expect(result).toMatchObject({ type: "gst_registration", registration: {
+      legalName: { value: "Quarrystone Pottery LLP" }, gstin: { value: "19AAQFQ1188D1ZB" }, status: { value: "Active" } } });
+    // The citation points at the line that prints the value.
+    expect(result.registration!.gstin.source).toMatchObject({ page: 1, text: "19AAQFQ1188D1ZB" });
+  });
+  it("leaves a label empty when the line beside it is another label or a value of the wrong kind", async () => {
+    const pages = await readFile(makePdf([{ text: [
+      at(50, 60, "TAX INVOICE"), at(50, 80, "Supplier: Fennel Looms"),
+      at(50, 120, "Invoice Date"), at(300, 120, "Delivery note"), at(450, 120, "DN-4471"),
+      at(50, 140, "GSTIN"), at(300, 140, "Pending"),
+      at(50, 160, "Invoice No."), at(300, 160, "Marta Quill"),
+    ] }]));
+    const { invoice, parties } = read(...pages);
+    expect(invoice!.date.value).toBeNull();
+    expect(invoice!.number.value).toBeNull();
+    expect(parties.flatMap(({ gstin }) => gstin.value ? [gstin.value] : [])).toEqual([]);
+  });
+  it("reads a total printed under the quantity column as a total, not as an item", () => {
+    const result = read(storedPage(1, ["CREDIT NOTE", "Credit note no: CN-31", "Date: 2026-03-04", "Currency: INR", "Supplier: Alder Works", "Original invoice: AB-7"],
+      { columns: COLUMNS, rows: [["Tile returned", "4", "125.00", "-500.00"], [null, "Value of supply", null, "-500.00"]] }, ["GST 18%: -90.00", "Credit amount: -590.00"]));
+    expect(result.invoice!.items.map(({ description }) => description)).toEqual(["Tile returned"]);
+    expect(result.invoice!.totals.find(({ kind }) => kind === "net")?.value).toBe("-500.00");
   });
 });
 
