@@ -17,6 +17,7 @@
     "eval:live": "vitest run --project eval evaluation/live.test.ts",
     "eval:unfamiliar": "vitest run --project eval evaluation/unfamiliar",
     "eval:retrieval": "vitest run --project eval evaluation/retrieval",
+    "eval:heldout": "vitest run --project eval evaluation/heldout",
     "db:types": "supabase gen types typescript --remote --schema public > src/lib/supabase/database.types.ts",
     "db:push": "supabase db push --remote",
     "scheduler:configure": "node scripts/configure-scheduler.ts",

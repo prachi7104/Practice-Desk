@@ -1,0 +1,90 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [10 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>
+stream
+@
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 6 0 R >>
+endobj
+6 0 obj
+<< /Length 185 >>
+stream
+/CIDInit /ProcSet findresource begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange
+3 beginbfrange <20> <3E> <0001> <3F> <5D> <0001> <5E> <7C> <0001> endbfrange endcmap end
+endstream
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>
+endobj
+8 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+9 0 obj
+<< /Length 2406 >>
+stream
+BT 0 Tr /F1 16 Tf 1.00000 0.00000 -0.00000 1.00000 60 732 Tm (Tax Invoice) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 60 702 Tm (Invoice No.) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 503.73 702 Tm (NRP-2210) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 60 684 Tm (Date) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 495.84000000000003 684 Tm (03 Oct 2026) Tj ET
+BT 0 Tr /F1 11 Tf 1.00000 0.00000 -0.00000 1.00000 60 642 Tm (Supplier) Tj ET
+BT 0 Tr /F1 11 Tf 1.00000 0.00000 -0.00000 1.00000 320 642 Tm (Recipient) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 60 622 Tm (Name) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 140 622 Tm (Nettlefield Rope Works) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 320 622 Tm (Name) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 400 622 Tm (Saltmarsh Chandlery) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 60 604 Tm (GSTIN) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 140 604 Tm (24AAFCN2288Q1ZD) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 320 604 Tm (GSTIN) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 400 604 Tm (27AAKFS7154H1Z2) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 60 586 Tm (State) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 140 586 Tm (Gujarat) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 320 586 Tm (State) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 400 586 Tm (Maharashtra) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 60 542 Tm (Description) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 515.31 542 Tm (Amount) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 60 522 Tm (Polyester mooring line, 24 mm, 200 m) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 505.52 522 Tm (12,500.00) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 330 482 Tm (Taxable value) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 505.52 482 Tm (12,500.00) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 330 464 Tm (IGST @ 12%) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 511.08 464 Tm (1,500.00) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 330 446 Tm (Total) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 505.52 446 Tm (14,000.00) Tj ET
+0.5 w 60 534 m 550 534 l S
+
+
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R  /MediaBox [0 0 612 792] /Contents 9 0 R /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 7 0 R /F4 8 0 R >> /XObject << /Im1 4 0 R  >> >> >>
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000116 00000 n 
+0000000186 00000 n 
+0000000330 00000 n 
+0000000417 00000 n 
+0000000653 00000 n 
+0000000725 00000 n 
+0000000793 00000 n 
+0000003251 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R >>
+startxref
+3436
+%%EOF

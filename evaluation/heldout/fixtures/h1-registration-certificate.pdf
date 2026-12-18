@@ -1,0 +1,75 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [10 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>
+stream
+@
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 6 0 R >>
+endobj
+6 0 obj
+<< /Length 185 >>
+stream
+/CIDInit /ProcSet findresource begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange
+3 beginbfrange <20> <3E> <0001> <3F> <5D> <0001> <5E> <7C> <0001> endbfrange endcmap end
+endstream
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>
+endobj
+8 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+9 0 obj
+<< /Length 1441 >>
+stream
+BT 0 Tr /F1 17 Tf 1.00000 0.00000 -0.00000 1.00000 60 728 Tm (GST Registration Certificate) Tj ET
+BT 0 Tr /F1 8 Tf 1.00000 0.00000 -0.00000 1.00000 60 708 Tm (Synthetic document for testing. Not issued by any authority.) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 60 662 Tm (GSTIN) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 330 662 Tm (33AAKCT5821M1ZQ) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 60 640 Tm (Legal name of business) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 330 640 Tm (Tidewell Marine Fittings Private Limited) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 60 618 Tm (Trade name, if any) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 330 618 Tm (Tidewell Marine) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 60 596 Tm (Constitution of business) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 330 596 Tm (Private Limited Company) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 60 574 Tm (Period of validity) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 330 574 Tm (From 12/02/2021) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 60 552 Tm (Registration status) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 330 552 Tm (Active) Tj ET
+BT 0 Tr /F1 10 Tf 1.00000 0.00000 -0.00000 1.00000 60 492 Tm (This certificate is shown for testing the reading of label and value columns.) Tj ET
+
+
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R  /MediaBox [0 0 612 792] /Contents 9 0 R /Resources << /Font << /F1 3 0 R /F2 5 0 R /F3 7 0 R /F4 8 0 R >> /XObject << /Im1 4 0 R  >> >> >>
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000116 00000 n 
+0000000186 00000 n 
+0000000330 00000 n 
+0000000417 00000 n 
+0000000653 00000 n 
+0000000725 00000 n 
+0000000793 00000 n 
+0000002286 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R >>
+startxref
+2471
+%%EOF
