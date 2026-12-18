@@ -29,6 +29,9 @@ function single(items: Evidence[]): Selection | null {
 export function deterministicSelection(question: string, evidence: Evidence[], scoped: string | null = null): Selection | null {
   const facts = evidence.filter((item): item is Evidence & { fact: Fact } => !!item.fact && !!item.text.trim());
   const text = normalizeQuestion(question);
+  // One value answers one request. "What does the note say, and what is its total?" asks two things, and the total
+  // alone would be shown as a complete answer, so a question with "and" or a second question word goes to the model.
+  if (/\band\b|&/.test(text) || (text.match(/\b(?:what|who|whom|whose|which|when|where|how)\b/g) ?? []).length > 1) return null;
   const document = namedDocument(question, evidence, scoped);
   const inDocument = (item: Evidence) => item.documentId === document;
   const { roles } = requestedParties(question);

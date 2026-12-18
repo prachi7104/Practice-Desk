@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { deterministicSelection } from "@/lib/answers/deterministic";
 import { validateAnswer } from "@/lib/answers/grounding";
+import { answerInput } from "@/lib/answers/prompt";
 import { sourceSentences } from "@/lib/answers/source-wording";
 import { runChat, type ChatDependencies } from "@/lib/chat/workflow";
 import type { ChatResult } from "@/lib/chat/types";
@@ -35,6 +36,14 @@ describe("deterministic answers", () => {
   it("gives the printed total, not a subtotal or a recalculation", () => {
     expect(answer("What is the invoice total of OK-101?")?.claims[0]?.text).toBe("Invoice total · 1180.00");
     expect(deterministicSelection("What is the subtotal of OK-101?", evidence)).toBeNull();
+  });
+  it("leaves a question that asks for more than one thing to the model", () => {
+    // The total is there, but the question also asks for something else: a single value would look complete.
+    expect(deterministicSelection("What does the note on invoice OK-101 say, and what is its total?", evidence)).toBeNull();
+    expect(deterministicSelection("Who is the seller on invoice OK-101 and what is its total?", evidence)).toBeNull();
+    expect(deterministicSelection("Who issued invoice OK-101, and when?", evidence)).toBeNull();
+    // A single request is still answered from the field.
+    expect(answer("What is the invoice total of OK-101?")?.claims[0]?.text).toBe("Invoice total · 1180.00");
   });
   it("accepts a total printed under another total wording, such as Amount payable", () => {
     const payable = [fact("n3", first, "reference", "invoice number", "PY-303"), fact("a3", first, "amount", "Amount payable", "2360.00"),
@@ -75,6 +84,32 @@ describe("answer checks added after the retrieval benchmark", () => {
   });
   it("lets a numbered clause be quoted", () => {
     expect(sourceSentences("7.2 Breakage must be reported within 3 working days after unloading.")).toHaveLength(1);
+  });
+});
+
+describe("handwritten notes", () => {
+  const note: Evidence = { id: "h1", documentId: first, filename: "ok-101.pdf", generation: 1, page: 1, lineStart: 9, lineEnd: 9, box: null,
+    approx: false, kind: "annotation", section: null, context: null, text: "Hold until the crate count is confirmed", fact: null };
+  const items = [...evidence, note];
+  const pick = (wording: string) => ({ kind: "excerpt" as const, evidenceId: "h1", wording, roleEvidenceId: null });
+  const total = { kind: "fact" as const, evidenceId: "t1", wording: null, roleEvidenceId: null };
+  it("are quoted whole for a question about handwriting, with the answer marked for review", () => {
+    const result = validateAnswer({ selections: [pick("Hold until the crate count is confirmed"), total] }, items,
+      "What does the handwritten note on invoice OK-101 say, and what is its total?");
+    expect(result?.answer).toMatchObject({ status: "partial", uncertainty: "review_required" });
+    expect(result?.answer.claims.map(({ text }) => text)).toEqual(["Hold until the crate count is confirmed", "Invoice total · 1180.00"]);
+    expect(result?.answer.claims[0]?.sources[0]?.evidenceId).toBe("h1");
+    expect(result?.cacheable).toBe(false);
+  });
+  it("are refused for other questions, or when only part of the note is selected", () => {
+    expect(validateAnswer({ selections: [pick("Hold until the crate count is confirmed")] }, items, "What is the payment term on invoice OK-101?")).toBeNull();
+    expect(validateAnswer({ selections: [pick("Hold until the crate count")] }, items, "What does the handwritten note on invoice OK-101 say?")).toBeNull();
+  });
+  it("are shown to the model as handwritten, and an unreadable mark is not offered", () => {
+    const shown = JSON.parse(answerInput("What does the handwritten note say?", [note, { ...note, id: "h2", text: "[illegible]" }])).evidence;
+    expect(shown[0]).toMatchObject({ excerpts: ["Hold until the crate count is confirmed"], handwritten: true });
+    expect(shown[1].excerpts).toEqual([]);
+    expect(shown[1].handwritten).toBeUndefined();
   });
 });
 
