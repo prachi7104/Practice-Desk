@@ -2,8 +2,8 @@
 
 Maps each requirement in the assignment brief to where it is built, what proves it, and how a reviewer can see
 it. Two commits matter and they differ. **Deployed application and development repository:** private main
-`549ee7d` (Phase 7, CI run green), deployed to production with build id `549ee7d440b4` shown by `/api/health`,
-hosted migrations up to `20261219020000_retrieve_named_document.sql`. Earlier releases: `16818a3` (Phase 6
+`9b39f15` (Phase 7, CI run green), deployed to production with build id `9b39f152f09a` shown by `/api/health`,
+hosted migrations up to `20261219030000_retrieve_named_roles.sql`. Earlier releases: `16818a3` (Phase 6
 deployment), `6848fd1` (final remediation). The submission repository has its own history, so its commit differs.
 It is matched to this tree by a source manifest; see the
 [Phase 7 report](../reports/phase-7-competitive-hardening.md).
@@ -12,7 +12,7 @@ It is matched to this tree by a source manifest; see the
 
 | Tag | Meaning |
 |---|---|
-| Unit | `npm test`, no network (230 passed, 1 skipped at Phase 7) |
+| Unit | `npm test`, no network (232 passed, 1 skipped at Phase 7) |
 | Integration | `npm run test:integration`, real signed-in sessions against a database and the built app. CI runs all of it on a throwaway Supabase stack. In Phase 4 it also ran against production: 85 passed, 22 skipped by design, 0 failed |
 | Fixture DB | `tests/unit/chat-fixtures.test.ts`: real fixtures, the production reader, publish function and ranking SQL on a throwaway local PostgreSQL, saved OCR replayed |
 | Offline eval | `npm run eval` with saved OCR answers ([results](../../evaluation/results/offline.md)) |
@@ -88,7 +88,7 @@ exists but was not shown in that setting.
 | Requirement | Where | Status | Limitation |
 |---|---|---|---|
 | Live demo | https://practice-desk-sable.vercel.app, `/api/health` ok | Met | Free plans pause an unused database after a week |
-| Repository and commit SHA | Development repository private on GitHub, main `549ee7d`. A sanitized submission candidate is prepared locally from that tree, not published | Pending owner | The owner publishes the submission repository and records its commit; the development repository stays private |
+| Repository and commit SHA | Development repository private on GitHub, main `9b39f15`. A sanitized submission candidate is prepared locally from that tree, not published | Pending owner | The owner publishes the submission repository and records its commit; the development repository stays private |
 | HLD and LLD folders | [HLD](../../HLD/README.md), [LLD](../../LLD/README.md) | Met | |
 | Tests and evaluation | [Evaluation](evaluation.md), CI on every push | Met | Queue tests need a database no worker uses, so they run only in CI |
 | Tool disclosure, no credentials committed | [README](../../README.md#built-with); [preflight](../reports/phase-6-submission-preparation.md#security-preflight) | Met | |

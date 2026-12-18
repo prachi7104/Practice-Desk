@@ -24,7 +24,7 @@ is labelled as local, CI or production.
   that practice only. The integration tests include cross-practice, wrong-role and forged-id attacks.
 - **Capacity.** On the local stack, 50 unique PDFs in one client were all Ready 21.7 s after upload began, and the
   51st was refused. This run exposed a ranking gap with many similar invoices; it is fixed and measured.
-- **Production.** CI-verified commit `549ee7d` is deployed, and `/api/health` reports build `549ee7d440b4`. The two
+- **Production.** CI-verified commit `9b39f15` is deployed, and `/api/health` reports build `9b39f152f09a`. The three
   additive hosted migrations were applied with the owner's approval. The signed-in production checks (five
   accounts, the 14 concurrency steps and the real-model questions) are scripted. Run locally against real Gemini,
   they found three retrieval gaps, now fixed (see [Real-model release check](#real-model-release-check-local)),
@@ -46,9 +46,12 @@ signed-in release check on production, and supplying the GitHub noreply identity
 | `5e99eec` | Build commit in `/api/health` | |
 | `a73a1c3` | Named-document ranking, `bm25-4`; capacity run | 50210878054 success |
 | `b3b976d` | Release check script | superseded by the next run |
-| `549ee7d` | Regenerated database types (formatting only) | 50212296464 success; **deployed** |
+| `549ee7d` | Regenerated database types (formatting only) | 50212296464 success; deployed first |
+| `d33a073` | Named document's requested roles kept in evidence; role and total vocabulary; `bm25-5`; migration `20261219030000` | |
+| `6ff0a2e` | Release check reuses its practice across runs | |
+| `9b39f15` | Real-model release check recorded | 50223533541 success; **deployed** |
 
-Later commits change documentation only. The deployed application is `549ee7d`.
+Later commits change documentation only. The deployed application is `9b39f15`.
 
 ## 7B. Unfamiliar-document evaluation
 
@@ -135,7 +138,7 @@ capacity run answered 2/2 structured questions in 128–183 ms with no model cal
 | Check | Where | Result |
 |---|---|---|
 | Typecheck, lint | Local and CI | Clean |
-| Unit (`npm test`) | Local and CI | 230 passed, 1 skipped |
+| Unit (`npm test`) | Local and CI | 232 passed, 1 skipped |
 | Supplied-fixture evaluation (`npm run eval`) | Local, saved OCR | Pass; scores unchanged |
 | Unfamiliar evaluation | Local | Pass |
 | Separate PostgreSQL fixture suite (`chat-fixtures.test.ts`) | Disposable local database with every migration | Pass (with `bm25-4`) |
@@ -152,9 +155,9 @@ capacity run answered 2/2 structured questions in 128–183 ms with no model cal
 
 | Check | Result |
 |---|---|
-| Deployed build | `/api/health` → `{"ok":true,"database":"reachable","build":"549ee7d440b4"}` |
+| Deployed build | `/api/health` → `{"ok":true,"database":"reachable","build":"9b39f152f09a"}` |
 | Public pages, signed-out API | `/` and `/signin` 200; metrics signed out 401 |
-| Hosted migrations | `20261219010000`, `20261219020000` applied (owner approved); `practice_metrics` executable by `service_role` only |
+| Hosted migrations | `20261219010000`, `20261219020000`, `20261219030000` applied (owner approved). Hosted `chat_retrieve` matches the tested local definition by MD5, with unchanged grants; `practice_metrics` executable by `service_role` only |
 | Five accounts, roles, client-level and cross-firm denial | **Pending owner run** |
 | 14-step concurrency demonstration | **Pending owner run** (14/14 locally, with real Gemini) |
 | Real Gemini questions: Cedar, paraphrase, Juniper, Meridian, unsupported, new scan, citation, reuse | **Pending owner run** with `--model` (7/8 locally; about 14 model calls) |
@@ -236,14 +239,14 @@ became `a73a1c3`, while HEAD was `5e99eec` (its build id).
 
 ## Release identity and public candidate
 
-- **Private development main:** `549ee7d` deployed; documentation commits after it are listed in the final message.
-- **Deployed build id:** `549ee7d440b4`.
+- **Private development main:** `9b39f15` deployed; documentation commits after it are listed in the final message.
+- **Deployed build id:** `9b39f152f09a`.
 - **Public candidate:** regenerated from the final tree by the same sanitization rules. It has its own history (none
   yet), so its commit will differ from the private one. Correspondence is by the source manifest (path, size,
   SHA-256 for every file, plus the list of withheld files): [`phase-7-source-manifest.json`](phase-7-source-manifest.json),
-  kept in the private repository only. The candidate was built from private commit `8f7721f`, so its copy of this
-  report predates this paragraph. The candidate has 373 files and Git tree `c1c64a2e0f26cf469ab40b74ef098802f7f8bcea`
-  (staged, not committed). It was verified on its own: fresh `npm ci`, typecheck, lint, 230 unit tests, production
+  kept in the private repository only. The candidate is rebuilt from the final private commit; its source commit,
+  Git tree and file count are in that manifest and in the final message to the owner. It is staged, not committed.
+  It is verified on its own: fresh `npm ci`, typecheck, lint, unit tests, production
   build with placeholder configuration, synthetic generation reproducing the fixtures byte for byte, the synthetic
   evaluation, 47 Markdown files with no broken links, and a secret and privacy scan. The scan's one match is the
   audit's PowerShell example, a pattern, not an address. 16 paths are withheld or stubbed as before: the fixture
