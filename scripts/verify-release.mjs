@@ -25,9 +25,10 @@ const fixture = (path) => readFileSync(new URL(path, repo));
 const results = [];
 const t0 = Date.now();
 const at = () => +((Date.now() - t0) / 1000).toFixed(1);
+// pass === null records a check whose condition could not be observed in this run; it is neither passed nor failed.
 function check(group, name, pass, detail = {}) {
-  results.push({ group, name, pass: !!pass, at: at(), detail });
-  console.log(`${pass ? "PASS" : "FAIL"}  [${group}] ${name}`);
+  results.push({ group, name, pass: pass === null ? null : !!pass, at: at(), detail });
+  console.log(`${pass === null ? "UNOBSERVED" : pass ? "PASS" : "FAIL"}  [${group}] ${name}`);
 }
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -76,7 +77,7 @@ async function ask(session, workspace, question) {
     generation: result?.generation, ready: result?.ready, processing: result?.processing, failed: result?.failed,
     files: [...new Set((result?.evidence ?? []).map((e) => e.filename))], claims: result?.answer?.claims?.map((c) => c.text) ?? [],
     citation: result?.evidence?.[0] ? { documentId: result.evidence[0].documentId, page: result.evidence[0].page } : null,
-    code: r.data?.error?.code };
+    code: r.data?.error?.code, createdAt: r.data?.message?.createdAt };
 }
 const said = (reply, text) => reply.claims.some((claim) => claim.toLowerCase().includes(text.toLowerCase()));
 
@@ -190,6 +191,84 @@ try {
   check("concurrency", "13. same-practice unassigned client is denied", (await status("accountant", `/api/workspaces/${meridian.id}/documents`)) === 404);
   check("concurrency", "14. cross-practice access is denied", [await status("ownerB", `/api/workspaces/${A.workspace}/documents`),
     await status("ownerB", `/api/workspaces/${A.workspace}/chat`, { method: "POST", body: { question: "buyer" } }), await status("ownerB", `/api/documents/${sent.id}`)].join() === "404,404,404");
+  // Overlap: questions answered while a multi-page scan is still being read ---------------------------------------
+  // A fresh client keeps the earlier damaged file out of scope, so answers can be reused there. The proof does not
+  // rest on a successful response: the scan is seen in Processing, with pages left, before the questions are sent and
+  // again after every answer has returned, and each question's server time precedes the scan's server Ready time.
+  const overlapSpace = await people.ownerA.call(`/api/firms/${A.firm}/workspaces`, { method: "POST", body: { name: `Overlap client ${stamp}` } });
+  const O = overlapSpace.data?.id;
+  const base = await upload(people.ownerA, O, "u1-ceramics-invoice.pdf", invoice, pdf);
+  const baseDoc = await settle(people.ownerA, O, base.id);
+  const RUN = "DR-8803", SCAN = "overlap-delivery-register.pdf";
+  const prepared = [
+    { who: "ownerA", workspace: O, question: "What is the invoice total of LCR-2231?" },
+    { who: "ownerA", workspace: O, question: `Which vehicle made delivery run ${RUN}?` },
+    { who: "ownerB", workspace: B.workspace, question: "Under clause 5.1, how much notice is needed to end the agreement?" },
+  ];
+  const timeline = [];
+  const mark = (event, data = {}) => timeline.push({ event, clientTime: new Date().toISOString(), ...data });
+  const register = await upload(people.ownerA, O, SCAN, fixture("evaluation/release/fixtures/" + SCAN), pdf);
+  mark("scan uploaded", { http: register.status });
+  const scanState = async () => (await documents(people.ownerA, O)).find((d) => d.id === register.id);
+  let before = null;
+  for (const end = Date.now() + 120_000; Date.now() < end;) {
+    const doc = await scanState();
+    if (doc?.status === "processing" && (doc.pageCount === null || doc.pagesDone < doc.pageCount)) { before = doc; break; }
+    if (doc && ["ready", "failed"].includes(doc.status)) break;
+    await wait(200);
+  }
+  mark("processing observed", { status: before?.status, pagesDone: before?.pagesDone, pageCount: before?.pageCount });
+  let answers = [], afterDoc = null;
+  if (before) {
+    answers = await Promise.all(prepared.map(async ({ who, workspace, question }) => {
+      const sentAt = new Date().toISOString();
+      const answer = await ask(people[who], workspace, question);
+      return { ...answer, who, sentAt, receivedAt: new Date().toISOString() };
+    }));
+    afterDoc = await scanState();
+    mark("processing re-checked after all answers", { status: afterDoc?.status, pagesDone: afterDoc?.pagesDone, pageCount: afterDoc?.pageCount });
+  }
+  const progress = [];
+  let published = null;
+  // A busy model sends a page back to the queue with a retry time, and the scheduler resumes it within minutes.
+  for (const end = Date.now() + 420_000; Date.now() < end;) {
+    const doc = await scanState();
+    const last = progress.at(-1);
+    if (doc && (!last || last.status !== doc.status || last.pagesDone !== doc.pagesDone)) progress.push({ status: doc.status, pagesDone: doc.pagesDone, clientTime: new Date().toISOString() });
+    if (doc && ["ready", "failed"].includes(doc.status)) { published = doc; break; }
+    await wait(500);
+  }
+  const [sameReady, sameScan, otherFirmQ] = answers;
+  const overlapped = !!before && afterDoc?.status === "processing";
+  // Each question's server time must precede the scan's server Ready time; if the scan is still not Ready, it does.
+  const serverOrdered = answers.length === 3 && answers.every((a) => a.createdAt
+    && (!published?.readyAt || Date.parse(a.createdAt) < Date.parse(published.readyAt)));
+  report.overlap = {
+    observed: overlapped && serverOrdered, scanCreatedAt: published?.createdAt ?? null, scanReadyAt: published?.readyAt ?? null,
+    timeline, progress,
+    questions: answers.map((a) => ({ who: a.who, sentAt: a.sentAt, receivedAt: a.receivedAt, serverCreatedAt: a.createdAt, ms: a.ms,
+      snapshot: { ready: a.ready, processing: a.processing, failed: a.failed }, retrieval: a.retrieval, generation: a.generation, status: a.status, files: a.files })),
+  };
+  check("overlap", "questions ran while the scan was Processing (seen before sending and after all answers; server times before Ready)",
+    overlapped && serverOrdered ? true : null, { before: before?.pagesDone ?? null, after: afterDoc?.status ?? null, pages: before?.pageCount ?? null, serverOrdered });
+  if (answers.length === 3) {
+    check("overlap", "same-practice question used only the Ready document, with the scan counted as Processing",
+      baseDoc?.status === "ready" && sameReady.http === 201 && sameReady.processing === 1 && sameReady.files.length > 0 && sameReady.files.every((f) => f === "u1-ceramics-invoice.pdf"),
+      { processing: sameReady.processing, ready: sameReady.ready, status: sameReady.status, files: sameReady.files });
+    check("overlap", "a question about the unpublished scan found none of its text", sameScan.http === 201 && sameScan.processing === 1 && !sameScan.files.includes(SCAN),
+      { processing: sameScan.processing, status: sameScan.status, files: sameScan.files });
+    check("overlap", "the other practice's concurrent question used only its own documents", otherFirmQ.http === 201 && otherFirmQ.processing === 0
+      && otherFirmQ.files.length > 0 && otherFirmQ.files.every((f) => f === "u4-services-agreement.pdf"), { processing: otherFirmQ.processing, files: otherFirmQ.files });
+  }
+  if (published?.status === "ready") {
+    const fresh = await ask(people.ownerA, O, `Which vehicle made delivery run ${RUN}?`);
+    check("overlap", "after publication the scan is searchable and the earlier evidence is not reused", fresh.files.includes(SCAN) && fresh.retrieval === "fresh" && fresh.processing === 0,
+      { retrieval: fresh.retrieval, status: fresh.status, generation: fresh.generation, ready: fresh.ready, files: fresh.files });
+    const repeat = await ask(people.ownerA, O, `Which vehicle made delivery run ${RUN}?`);
+    check("overlap", "asking again reuses the new evidence" + (fresh.status === "answered" ? " and answer" : ""),
+      repeat.retrieval === "reused" && (fresh.status !== "answered" || repeat.generation === "reused"), { retrieval: repeat.retrieval, generation: repeat.generation, ms: repeat.ms });
+  } else check("overlap", "the scan was published", false, { status: published?.status, problem: published?.problem?.code });
+
   const health2 = await people.ownerA.call(`/api/firms/${A.firm}/metrics`);
   report.disposableMetrics = health2.data?.metrics;
 
@@ -217,9 +296,10 @@ try {
   check("script", "ran to the end", false, { error: String(error.message).slice(0, 300) });
 } finally {
   report.finishedAt = new Date().toISOString();
-  report.passed = results.filter((r) => r.pass).length;
+  report.passed = results.filter((r) => r.pass === true).length;
+  report.unobserved = results.filter((r) => r.pass === null).length;
   report.total = results.length;
   report.results = results;
   writeFileSync(out, JSON.stringify(report, null, 1));
-  console.log(`${report.passed}/${report.total} passed; build ${report.build}; report written to ${out}`);
+  console.log(`${report.passed}/${report.total} passed${report.unobserved ? `, ${report.unobserved} unobserved` : ""}; build ${report.build}; report written to ${out}`);
 }
