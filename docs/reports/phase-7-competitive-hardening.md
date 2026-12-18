@@ -24,15 +24,19 @@ is labelled as local, CI or production.
   that practice only. The integration tests include cross-practice, wrong-role and forged-id attacks.
 - **Capacity.** On the local stack, 50 unique PDFs in one client were all Ready 21.7 s after upload began, and the
   51st was refused. This run exposed a ranking gap with many similar invoices; it is fixed and measured.
-- **Production.** CI-verified commit `9b39f15` is deployed, and `/api/health` reports build `9b39f152f09a`. The three
-  additive hosted migrations were applied with the owner's approval. The signed-in production checks (five
-  accounts, the 14 concurrency steps and the real-model questions) are scripted. Run locally against real Gemini,
-  they found three retrieval gaps, now fixed (see [Real-model release check](#real-model-release-check-local)),
-  and then passed 29/30. They have **not yet been run on production**: they need the owner's logins, which I may
-  not enter.
+- **Production.** CI-verified commit `5c447ba` is deployed (CI run 50249346627), and `/api/health` reports build
+  `5c447ba278eb`. No migration was needed for it. The three earlier additive migrations were applied with the owner's
+  approval. The owner's signed-in production run of the release check passed 29/30: all account and role checks
+  (admin and client user included), all 14 concurrency steps, and 7/8 real-model questions. The miss was a refused
+  answer, not a wrong one.
+- **Final targeted hardening.** The release check now measures overlap between queries and processing: observed
+  locally with real Gemini, 28/28, and pending one more owner run on production. Same-row label/value pairing and a
+  table-termination rule raised unfamiliar fields from 33/41 to 40/41, and held-out fields from 12/25 to 20/25 (blind
+  baseline kept), with no wrong values and no model calls. Targeted vision recovery was evaluated and not built.
 
-**Verdict: GO for the deployed release; HOLD on publication.** Two things wait for the owner: running the
-signed-in release check on production, and supplying the GitHub noreply identity for the public candidate.
+**Verdict: GO for submission; HOLD on publication of the public copy.** Production overlap stays unobserved until
+the owner runs the strengthened check once on production. The public candidate waits for the GitHub noreply
+identity and the owner's approval.
 
 ## Commits
 
@@ -49,9 +53,14 @@ signed-in release check on production, and supplying the GitHub noreply identity
 | `549ee7d` | Regenerated database types (formatting only) | 50212296464 success; deployed first |
 | `d33a073` | Named document's requested roles kept in evidence; role and total vocabulary; `bm25-5`; migration `20261219030000` | |
 | `6ff0a2e` | Release check reuses its practice across runs | |
-| `9b39f15` | Real-model release check recorded | 50223533541 success; **deployed** |
+| `9b39f15` | Real-model release check recorded | 50223533541 success; deployed until the final hardening |
+| `c41584d` | Release check measures query and processing overlap | |
+| `dd5c31f` | Held-out extraction documents and their first-contact results | |
+| `d9d1d9d` | Same-row label/value pairing; totals end item tables | |
+| `c881756` | Totals under another wording accepted by the answer check; `source-bound-6` | |
+| `5c447ba` | Final hardening results and reviewer upload guidance | 50249346627 success; **deployed** |
 
-Later commits change documentation only. The deployed application is `9b39f15`.
+Later commits change documentation only. The deployed application is `5c447ba`.
 
 ## 7B. Unfamiliar-document evaluation
 
@@ -155,8 +164,8 @@ capacity run answered 2/2 structured questions in 128–183 ms with no model cal
 
 | Check | Result |
 |---|---|
-| Deployed build | `/api/health` → `{"ok":true,"database":"reachable","build":"9b39f152f09a"}` |
-| Public pages, signed-out API | `/` and `/signin` 200; metrics signed out 401 |
+| Deployed build | `/api/health` → `{"ok":true,"database":"reachable","build":"5c447ba278eb"}` |
+| Public pages, signed-out API | `/` and `/signin` 200; metrics and chat signed out 401 (chat without a same-site Origin 403) |
 | Hosted migrations | `20261219010000`, `20261219020000`, `20261219030000` applied (owner approved). Hosted `chat_retrieve` matches the tested local definition by MD5, with unchanged grants; `practice_metrics` executable by `service_role` only |
 | Five accounts, roles, client-level and cross-firm denial | **8/8 passed** on production (owner's run, build `9b39f152f09a`, 2026-12-18 05:05–05:06 UTC) |
 | 14-step concurrency demonstration | **14/14 passed** on production (same run) |
@@ -379,8 +388,8 @@ became `a73a1c3`, while HEAD was `5e99eec` (its build id).
 
 ## Release identity and public candidate
 
-- **Private development main:** `9b39f15` deployed; documentation commits after it are listed in the final message.
-- **Deployed build id:** `9b39f152f09a`.
+- **Private development main:** `5c447ba` deployed; documentation commits after it are listed in the final message.
+- **Deployed build id:** `5c447ba278eb`.
 - **Public candidate:** regenerated from the final tree by the same sanitization rules. It has its own history (none
   yet), so its commit will differ from the private one. Correspondence is by the source manifest (path, size,
   SHA-256 for every file, plus the list of withheld files): [`phase-7-source-manifest.json`](phase-7-source-manifest.json),

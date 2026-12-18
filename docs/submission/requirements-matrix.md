@@ -2,7 +2,7 @@
 
 Maps each requirement in the assignment brief to where it is built, what proves it, and how a reviewer can see
 it. Two commits matter and they differ. **Deployed application and development repository:** private main
-`9b39f15` (Phase 7, CI run green), deployed to production with build id `9b39f152f09a` shown by `/api/health`,
+`5c447ba` (Phase 7 and its final hardening, CI run green), deployed to production with build id `5c447ba278eb` shown by `/api/health`,
 hosted migrations up to `20261219030000_retrieve_named_roles.sql`. Earlier releases: `16818a3` (Phase 6
 deployment), `6848fd1` (final remediation). The submission repository has its own history, so its commit differs.
 It is matched to this tree by a source manifest; see the
@@ -88,7 +88,7 @@ exists but was not shown in that setting.
 | Requirement | Where | Status | Limitation |
 |---|---|---|---|
 | Live demo | https://practice-desk-sable.vercel.app, `/api/health` ok | Met | Free plans pause an unused database after a week |
-| Repository and commit SHA | Development repository private on GitHub, main `9b39f15`. A sanitized submission candidate is prepared locally from that tree, not published | Pending owner | The owner publishes the submission repository and records its commit; the development repository stays private |
+| Repository and commit SHA | Development repository private on GitHub, main `5c447ba` deployed. A sanitized submission candidate is prepared locally from that tree, not published | Pending owner | The owner publishes the submission repository and records its commit; the development repository stays private |
 | HLD and LLD folders | [HLD](../../HLD/README.md), [LLD](../../LLD/README.md) | Met | |
 | Tests and evaluation | [Evaluation](evaluation.md), CI on every push | Met | Queue tests need a database no worker uses, so they run only in CI |
 | Tool disclosure, no credentials committed | [README](../../README.md#built-with); [preflight](../reports/phase-6-submission-preparation.md#security-preflight) | Met | |
@@ -101,10 +101,10 @@ exists but was not shown in that setting.
 - No semantic (embedding) search. Measured and deferred: [benchmark](../../evaluation/retrieval/README.md#decisions).
 
 **Missing evidence** (the feature exists; this setting was not shown):
-- Chat and citations with a real model call on the production URL. The same code ran against the hosted
-  database and Gemini key from a local production build. `scripts/verify-release.mjs --model` asks the demo
-  questions on production; its result is recorded in the
-  [Phase 7 report](../reports/phase-7-competitive-hardening.md#production-verification) only once the owner runs it.
+- Measured overlap between questions and processing on production. The owner's production run of
+  `scripts/verify-release.mjs --model` passed 29/30 (accounts 8/8, concurrency 14/14, real-model questions 7/8, the
+  miss a refused answer), but it predates the overlap step. The overlap was observed locally with real Gemini; see
+  the [Phase 7 report](../reports/phase-7-competitive-hardening.md#query-and-processing-overlap-measured).
 - The model-unavailable fallback was not seen live for chat. It is covered by unit tests, and the reader's 503
   handling was seen live.
 - A full 50-PDF workspace on production. It was run through the browser on the local stack (capacity run), with the
