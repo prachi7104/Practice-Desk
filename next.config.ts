@@ -1,9 +1,19 @@
+import { execFileSync } from "node:child_process";
 import type { NextConfig } from "next";
+
+/** The commit this build was made from, for /api/health. A CLI deploy has no .git, so it passes BUILD_COMMIT. */
+function buildCommit() {
+  const given = process.env.BUILD_COMMIT ?? process.env.VERCEL_GIT_COMMIT_SHA;
+  let commit = given ?? "";
+  if (!given) try { commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch {}
+  return /^[0-9a-f]{7,40}$/.test(commit) ? commit.slice(0, 12) : "unknown";
+}
 
 // Cache Components is left off on purpose: without it, anything that reads cookies renders per
 // request, so there is no shared cache that one user's data could leak through.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  env: { BUILD_COMMIT: buildCommit() },
   // Native or worker-loading packages must be required at runtime, not bundled.
   serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist"],
   // Files PDF.js opens at runtime, which build tracing cannot see. Every route that can start the worker, or

@@ -30,6 +30,14 @@ beforeAll(async () => {
 });
 afterAll(cleanUp);
 
+describe("health", () => {
+  it("names the build's commit and nothing else about the server", async () => {
+    const { status, data } = await http("/api/health");
+    expect(status).toBe(200);
+    expect(data).toEqual({ ok: true, database: "reachable", build: expect.stringMatching(/^(?:[0-9a-f]{12}|unknown)$/) });
+  });
+});
+
 describe("status codes", () => {
   it("401 when signed out, and pages go to sign-in", async () => {
     for (const path of ["/api/firms", `/api/firms/${world.firms.a}/workspaces`, `/api/workspaces/${world.workspaces.juniper}`]) {
@@ -65,9 +73,24 @@ describe("status codes", () => {
       expect((await who.http(`/api/workspaces/${world.workspaces.juniper}/members`, { method: "POST", body: { userId: world.people.client.id } })).status).toBe(403);
       expect((await who.http(`/api/workspaces/${world.workspaces.juniper}/members/${world.people.client.id}`, { method: "DELETE" })).status).toBe(403);
       expect((await who.http(`${firm}/invites/${crypto.randomUUID()}`, { method: "DELETE" })).status).toBe(403);
+      expect((await who.http(`${firm}/metrics`)).status).toBe(403);
     }
     expect((await as.adminA.http(`${firm}/members/${world.people.accountant.id}`, { method: "PATCH", body: { role: "admin" } })).status).toBe(403);
     expect((await as.adminA.http(`${firm}/invites`, { method: "POST", body: { role: "admin" } })).status).toBe(403);
+  });
+
+  it("practice metrics are for that practice's owners and admins only", async () => {
+    expect((await http(`/api/firms/${world.firms.a}/metrics`)).status).toBe(401);
+    for (const firm of [world.firms.b, crypto.randomUUID(), "not-a-uuid"]) expect((await as.ownerA.http(`/api/firms/${firm}/metrics`)).status).toBe(404);
+    for (const who of [as.ownerA, as.adminA]) {
+      const { status, data, headers } = await who.http(`/api/firms/${world.firms.a}/metrics`);
+      expect(status).toBe(200);
+      expect(headers.get("cache-control")).toMatch(/no-store/);
+      expect(Object.keys(data.metrics).sort()).toEqual(["documents", "generatedAt", "last24h", "modelCalls", "questions"]);
+    }
+    // Firm B's owner gets Firm B's own figures.
+    const own = await as.ownerB.http(`/api/firms/${world.firms.b}/metrics`);
+    expect(own.status).toBe(200);
   });
 
   it("members-only pages render a 404 page for people without access", async () => {
