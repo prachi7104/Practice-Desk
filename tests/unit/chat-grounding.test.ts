@@ -125,3 +125,28 @@ it("prioritizes links, keeps distinct facts and deduplicates overlapping passage
   expect(selected.map(({ id }) => id)).toEqual(expect.arrayContaining(["primary", "registration", "detail"]));
   expect(selected.map(({ id }) => id)).not.toContain("duplicate");
 });
+
+it("searches for a role asked in other words and for the printed total's wordings", () => {
+  expect(queryTerms("Who sold the steel on invoice RM-071?").expanded).toEqual(expect.arrayContaining(["seller", "supplier"]));
+  expect(queryTerms("Who issued invoice KX-12?").expanded).toEqual(expect.arrayContaining(["seller"]));
+  expect(queryTerms("What is the invoice total of LCR-2231?").expanded).toEqual(expect.arrayContaining(["amount payable", "grand total"]));
+  expect(queryTerms("Who is the buyer?").expanded).not.toContain("seller");
+});
+
+it("takes the requested role from the document the question names, even when another document ranks it higher", () => {
+  const other = "6a3c39cb-62f4-4a59-9a0e-5b0b1f7f2f51";
+  const candidate = (item: Evidence): Candidate => ({ ...item, bridge: false, score: 1 });
+  const fact = (id: string, documentId: string, page: number, role: string, value: string) => candidate(evidence(id, `${role}: ${value}`,
+    { documentId, page, kind: "fact", fact: { kind: role === "invoice number" ? "reference" : "party", role, name: null, value, review: false } }));
+  const ranked = [
+    fact("number", invoice, 1, "invoice number", "NST-441"),
+    fact("other-seller", other, 1, "seller", "Rivetlane Metals Distribution"),
+    fact("named-seller", invoice, 1, "seller", "Northforge Steelworks"),
+  ];
+  const ids = assembleEvidence(ranked, "Who is the seller on invoice NST-441?").map(({ id }) => id);
+  expect(ids.indexOf("named-seller")).toBeGreaterThanOrEqual(0);
+  expect(ids.indexOf("named-seller")).toBeLessThan(ids.indexOf("other-seller"));
+  // Without a named document, the ranking decides.
+  const plain = assembleEvidence(ranked, "Who is the seller?").map(({ id }) => id);
+  expect(plain.indexOf("other-seller")).toBeLessThan(plain.indexOf("named-seller"));
+});

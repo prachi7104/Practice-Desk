@@ -5,6 +5,8 @@ export const vocabulary = [
   ["timber", "lumber", "wood"],
   ["manufacturer", "manufactured", "producer", "made"],
   ["gstin", "gst registration", "tax identifier", "tax id"],
+  // The wordings extraction reads as an invoice's printed total.
+  ["total", "grand total", "amount payable", "amount due", "balance due"],
   ["temperature controlled", "cold chain", "refrigerated", "chilled", "reefer"],
   ["delay", "delayed", "late", "lateness"],
   ["claim", "claims", "compensation", "remedy request"],
@@ -26,6 +28,10 @@ export function queryTerms(question: string) {
   // "suppliers" should expand like "supplier", so also try each word without a plural "s".
   const singular = ` ${words.map((word) => word.replace(/(?<=\p{L}{3})s$/u, "")).join(" ").replace(/[-_/]/g, " ")} `;
   const expanded = vocabulary.filter((group) => group.some((term) => phrase.includes(` ${term} `) || singular.includes(` ${term} `))).flat();
+  // A role asked for in other words ("who sold", "who issued invoice X") still searches for that role's own wording.
+  const { roles } = requestedParties(question);
+  if (roles.includes("seller")) expanded.push(...vocabulary[0]);
+  if (roles.includes("manufacturer")) expanded.push(...vocabulary[3]);
   const exact = direct.filter((word) => /\d/.test(word) && (/[^\d]/.test(word) || word.length > 5)).slice(0, 12);
   return { direct, expanded: [...new Set(expanded)].slice(0, 40), exact };
 }

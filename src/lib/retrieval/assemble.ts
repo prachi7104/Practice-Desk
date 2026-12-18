@@ -1,5 +1,5 @@
 import { MAX_EVIDENCE, evidenceSchema, type Candidate, type Evidence } from "./evidence";
-import { normalizeQuestion, requestedParties, wantsIdentifiers } from "./query";
+import { normalizeQuestion, queryTerms, requestedParties, wantsIdentifiers } from "./query";
 
 const MAX_CONTENT = 9_200;
 const withoutRanking = evidenceSchema.strip();
@@ -34,11 +34,19 @@ export function assembleEvidence(candidates: Candidate[], question = ""): Eviden
     }
   }
 
+  // When the question names a document by a printed term, that document's facts come first: answer checks accept a
+  // fact only from a document that prints the term, and page spreading can rank another document's fact higher.
+  const exact = queryTerms(question).exact;
+  const naming = new Set(exact.length === 0 ? [] : candidates.filter((item) => exact.some((term) =>
+    item.text.toLowerCase().includes(term) || item.fact?.value.toLowerCase().includes(term))).map((item) => item.documentId));
+  const namedFirst = (items: Candidate[]) => naming.size === 0 ? items
+    : [...items.filter((item) => naming.has(item.documentId)), ...items.filter((item) => !naming.has(item.documentId))];
+
   // Keep the leading result and the facts needed for explicitly requested roles.
   const { roles, multipleSellers } = requestedParties(question);
   ranked.slice(0, 1).forEach(take);
   for (const role of roles) {
-    const parties = ranked.filter((item) => item.fact?.kind === "party" && item.fact.role === role);
+    const parties = namedFirst(ranked.filter((item) => item.fact?.kind === "party" && item.fact.role === role));
     const limit = role === "seller" && multipleSellers ? 3 : 1;
     const names = new Set<string>();
     for (const item of parties) {

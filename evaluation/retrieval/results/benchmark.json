@@ -15,7 +15,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 3,
-   "ms": 32.47709999999984,
+   "ms": 52.67370000000005,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -31,7 +31,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 2,
-   "ms": 30.331699999999955,
+   "ms": 54.61770000000001,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "answered"
@@ -46,8 +46,8 @@
    "candidateRank": 1,
    "documentRight": true,
    "pageRight": true,
-   "files": 1,
-   "ms": 33.41439999999989,
+   "files": 2,
+   "ms": 31.586699999999837,
    "oracleAccepted": false,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -63,7 +63,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 2,
-   "ms": 21.69959999999992,
+   "ms": 26.21219999999994,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -79,7 +79,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 2,
-   "ms": 19.65910000000008,
+   "ms": 38.72389999999996,
    "oracleAccepted": false,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -95,7 +95,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 3,
-   "ms": 18.01430000000005,
+   "ms": 36.77300000000014,
    "oracleAccepted": false,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -111,7 +111,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 5,
-   "ms": 22.150900000000092,
+   "ms": 37.871900000000096,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -127,7 +127,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 4,
-   "ms": 20.905199999999923,
+   "ms": 38.843700000000126,
    "oracleAccepted": false,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -143,7 +143,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 4,
-   "ms": 18.09439999999995,
+   "ms": 31.173999999999978,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -159,7 +159,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 5,
-   "ms": 20.005499999999984,
+   "ms": 37.51310000000012,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -175,7 +175,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 4,
-   "ms": 20.982099999999946,
+   "ms": 38.45860000000039,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -191,7 +191,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 2,
-   "ms": 17.44029999999998,
+   "ms": 29.86940000000004,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -207,7 +207,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 3,
-   "ms": 18.70049999999992,
+   "ms": 30.237299999999777,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -223,7 +223,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 4,
-   "ms": 21.000200000000177,
+   "ms": 35.4380000000001,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -239,7 +239,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 4,
-   "ms": 22.21140000000014,
+   "ms": 24.165799999999763,
    "oracleAccepted": false,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -255,7 +255,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 2,
-   "ms": 25.965499999999793,
+   "ms": 24.53650000000016,
    "oracleAccepted": false,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -271,7 +271,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 2,
-   "ms": 23.73829999999998,
+   "ms": 24.091199999999844,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "answered"
@@ -287,7 +287,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 3,
-   "ms": 22.831900000000132,
+   "ms": 29.645500000000084,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "answered"
@@ -303,7 +303,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 4,
-   "ms": 27.523099999999886,
+   "ms": 28.69380000000001,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -319,7 +319,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 4,
-   "ms": 25.834899999999834,
+   "ms": 28.095200000000204,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "answered"
@@ -335,7 +335,7 @@
    "documentRight": false,
    "pageRight": false,
    "files": 3,
-   "ms": 26.480399999999918,
+   "ms": 26.38420000000042,
    "oracleAccepted": false,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -350,8 +350,8 @@
    "candidateRank": 3,
    "documentRight": true,
    "pageRight": true,
-   "files": 3,
-   "ms": 27.321300000000065,
+   "files": 4,
+   "ms": 28.672799999999825,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -367,7 +367,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 4,
-   "ms": 22.978299999999763,
+   "ms": 34.89519999999993,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -383,7 +383,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 4,
-   "ms": 19.707000000000335,
+   "ms": 25.188900000000103,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -399,7 +399,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 3,
-   "ms": 18.967999999999847,
+   "ms": 22.52619999999979,
    "oracleAccepted": false,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -415,7 +415,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 1,
-   "ms": 8.27850000000035,
+   "ms": 11.685899999999947,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -431,7 +431,7 @@
    "documentRight": null,
    "pageRight": null,
    "files": 3,
-   "ms": 20.45990000000029,
+   "ms": 20.028699999999844,
    "oracleAccepted": null,
    "falseAccepted": false,
    "deterministic": "declined"
@@ -447,7 +447,7 @@
    "documentRight": null,
    "pageRight": null,
    "files": 1,
-   "ms": 19.03969999999981,
+   "ms": 21.253299999999854,
    "oracleAccepted": null,
    "falseAccepted": false,
    "deterministic": "declined"
@@ -463,7 +463,7 @@
    "documentRight": null,
    "pageRight": null,
    "files": 4,
-   "ms": 20.02440000000024,
+   "ms": 28.345400000000154,
    "oracleAccepted": null,
    "falseAccepted": false,
    "deterministic": "declined"
@@ -479,7 +479,7 @@
    "documentRight": null,
    "pageRight": null,
    "files": 3,
-   "ms": 24.175900000000183,
+   "ms": 25.526000000000295,
    "oracleAccepted": null,
    "falseAccepted": false,
    "deterministic": "declined"
@@ -495,7 +495,7 @@
    "documentRight": null,
    "pageRight": null,
    "files": 3,
-   "ms": 24.64519999999993,
+   "ms": 23.902100000000246,
    "oracleAccepted": null,
    "falseAccepted": false,
    "deterministic": "declined"
@@ -511,7 +511,7 @@
    "documentRight": null,
    "pageRight": null,
    "files": 4,
-   "ms": 26.08279999999968,
+   "ms": 30.211699999999837,
    "oracleAccepted": null,
    "falseAccepted": false,
    "deterministic": "declined"
@@ -523,11 +523,11 @@
    "supported": true,
    "rank": 2,
    "allWithin": 2,
-   "candidateRank": 15,
+   "candidateRank": 4,
    "documentRight": true,
    "pageRight": true,
-   "files": 2,
-   "ms": 22.853299999999763,
+   "files": 3,
+   "ms": 28.86779999999999,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -537,13 +537,13 @@
    "split": "held-out-2",
    "kind": "entity",
    "supported": true,
-   "rank": 7,
-   "allWithin": 7,
-   "candidateRank": 7,
+   "rank": 2,
+   "allWithin": 2,
+   "candidateRank": 5,
    "documentRight": true,
    "pageRight": true,
    "files": 4,
-   "ms": 26.18889999999965,
+   "ms": 29.16919999999982,
    "oracleAccepted": false,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -559,7 +559,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 1,
-   "ms": 21.63630000000012,
+   "ms": 23.559299999999894,
    "oracleAccepted": false,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -575,7 +575,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 4,
-   "ms": 24.67489999999998,
+   "ms": 38.93299999999999,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -591,7 +591,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 3,
-   "ms": 26.0295000000001,
+   "ms": 28.197400000000016,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "answered"
@@ -607,7 +607,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 2,
-   "ms": 25.44519999999966,
+   "ms": 33.97830000000022,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "answered"
@@ -623,7 +623,7 @@
    "documentRight": null,
    "pageRight": null,
    "files": 3,
-   "ms": 25.060299999999643,
+   "ms": 38.65119999999979,
    "oracleAccepted": null,
    "falseAccepted": false,
    "deterministic": "declined"
@@ -638,8 +638,8 @@
    "candidateRank": null,
    "documentRight": null,
    "pageRight": null,
-   "files": 3,
-   "ms": 29.607100000000173,
+   "files": 4,
+   "ms": 26.73449999999957,
    "oracleAccepted": null,
    "falseAccepted": false,
    "deterministic": "declined"
@@ -655,7 +655,7 @@
    "documentRight": null,
    "pageRight": null,
    "files": 3,
-   "ms": 25.727499999999964,
+   "ms": 28.917599999999766,
    "oracleAccepted": null,
    "falseAccepted": false,
    "deterministic": "declined"
@@ -671,7 +671,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 4,
-   "ms": 26.778799999999592,
+   "ms": 19.65650000000005,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -681,16 +681,16 @@
    "split": "tuning",
    "kind": "entity",
    "supported": true,
-   "rank": 7,
-   "allWithin": 7,
+   "rank": 2,
+   "allWithin": 2,
    "candidateRank": 6,
    "documentRight": true,
    "pageRight": true,
-   "files": 3,
-   "ms": 103.87810000000036,
-   "oracleAccepted": false,
+   "files": 2,
+   "ms": 106.85870000000068,
+   "oracleAccepted": true,
    "falseAccepted": null,
-   "deterministic": "declined"
+   "deterministic": "answered"
   },
   {
    "id": "F02",
@@ -699,11 +699,11 @@
    "supported": true,
    "rank": 2,
    "allWithin": 2,
-   "candidateRank": 7,
+   "candidateRank": 6,
    "documentRight": true,
    "pageRight": true,
    "files": 2,
-   "ms": 78.04970000000003,
+   "ms": 61.04210000000057,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "answered"
@@ -719,7 +719,7 @@
    "documentRight": false,
    "pageRight": false,
    "files": 2,
-   "ms": 38.40099999999984,
+   "ms": 39.237599999999475,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"
@@ -735,7 +735,7 @@
    "documentRight": true,
    "pageRight": true,
    "files": 2,
-   "ms": 37.4104999999995,
+   "ms": 41.11340000000018,
    "oracleAccepted": true,
    "falseAccepted": null,
    "deterministic": "declined"

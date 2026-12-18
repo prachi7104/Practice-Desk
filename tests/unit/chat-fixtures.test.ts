@@ -157,6 +157,33 @@ it.runIf(!!url && !!fixtureRoot && !!savedOcr)("retrieves real UBI fixture evide
     const generated = { selections: [{ kind: "fact", evidenceId: registration!.id, wording: null, roleEvidenceId: maker!.id }] };
     expect(validateAnswer(generated, meridian, "What GSTIN belongs to the manufacturer?")?.answer.status).toBe("answered");
 
+    // Naming the invoice and asking in other words ("sold") must still bring that invoice's seller, despite its busy page.
+    const named = retrieve("meridian", "Who sold the steel on invoice RM-071, who manufactured it, and what is the manufacturer's GSTIN?");
+    report("Meridian named invoice", named);
+    expect(named.find(({ fact }) => fact?.role === "seller")?.fact?.value).toBe("Rivetlane Metals Distribution");
+    expect(named.some(({ fact }) => fact?.role === "manufacturer" && fact.value === "Arcbeam Rolling Works")).toBe(true);
+    expect(named.some(({ fact }) => fact?.role === "registrant" && fact.value === "05DEMOX0105A1ZX")).toBe(true);
+
+    // A named invoice whose first page is full of matches still gives its own seller, not another invoice's.
+    const busy = randomUUID();
+    const busyTenant = `${quote(firm)},${quote(ids.meridian)},${quote(busy)}`;
+    const busyLines = Array.from({ length: 34 }, (_, index) => `Steel coil batch ${index + 1} on invoice ZQ-5521, dispatched with invoice ZQ-5521 papers.`);
+    execute(`begin;
+      insert into public.documents(firm_id,workspace_id,id,filename,media_type,size_bytes,sha256,storage_path,status,index_generation,page_count,pages_done,ready_at)
+      values (${busyTenant},'busy-steel-invoice.pdf','application/pdf',15,sha256(convert_to('${busy}','UTF8')),'${busy}','ready',1,1,1,now());
+      insert into public.document_pages(firm_id,workspace_id,document_id,generation,page_no,method,extractor,width,height,content)
+      values (${busyTenant},1,1,'text','fixture',600,800,${json({ version: 1, lines: busyLines.map((text) => ({ text, box: null })) })});
+      insert into public.chunks(firm_id,workspace_id,document_id,generation,seq,page_no,line_start,line_end,text)
+      select ${busyTenant},1,n,1,n,n,line from unnest(${array(busyLines)}) with ordinality as l(line, n);
+      insert into public.facts(firm_id,workspace_id,document_id,generation,seq,kind,role,name,value,page_no,line_no,box,review) values
+        (${busyTenant},1,1,'reference','invoice number',null,'ZQ-5521',1,1,null,false),
+        (${busyTenant},1,2,'party','seller',null,'Halcyon Forge Supply',1,35,null,false);
+      commit;`);
+    const crowded = retrieve("meridian", "Who sold the steel on invoice ZQ-5521?");
+    report("Meridian busy named invoice", crowded);
+    expect(crowded.find(({ fact }) => fact?.role === "seller")?.fact?.value).toBe("Halcyon Forge Supply");
+    execute(`delete from public.documents where id = ${quote(busy)};`);
+
     const invoice = retrieve("meridian", "Which invoice has reference RM-071?", files.get("01_steel_distributor_invoice.pdf"));
     expect(invoice.some(({ fact, text }) => fact?.value === "RM-071" || /\bRM-071\b/.test(text))).toBe(true);
 
