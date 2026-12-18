@@ -158,9 +158,9 @@ capacity run answered 2/2 structured questions in 128–183 ms with no model cal
 | Deployed build | `/api/health` → `{"ok":true,"database":"reachable","build":"9b39f152f09a"}` |
 | Public pages, signed-out API | `/` and `/signin` 200; metrics signed out 401 |
 | Hosted migrations | `20261219010000`, `20261219020000`, `20261219030000` applied (owner approved). Hosted `chat_retrieve` matches the tested local definition by MD5, with unchanged grants; `practice_metrics` executable by `service_role` only |
-| Five accounts, roles, client-level and cross-firm denial | **Pending owner run** |
-| 14-step concurrency demonstration | **Pending owner run** (14/14 locally, with real Gemini) |
-| Real Gemini questions: Cedar, paraphrase, Juniper, Meridian, unsupported, new scan, citation, reuse | **Pending owner run** with `--model` (7/8 locally; about 14 model calls) |
+| Five accounts, roles, client-level and cross-firm denial | **8/8 passed** on production (owner's run, build `9b39f152f09a`, 2026-12-18 05:05–05:06 UTC) |
+| 14-step concurrency demonstration | **14/14 passed** on production (same run) |
+| Real Gemini questions: Cedar, paraphrase, Juniper, Meridian, unsupported, new scan, citation, reuse | **7/8** on production. Meridian was refused as unverified, not answered wrongly (below) |
 
 To run it, fill in the five logins in a config file kept outside the repository (the shape is in the script's
 header), then:
@@ -201,6 +201,144 @@ local per-person limit was raised to 80 for the final run and then restored. The
 5-practice limit, so the script now reuses its practice (above), and two stamped local practices were renamed to
 match. Production's limits and data were not changed.
 
+### Production run and the independent audit
+
+The owner ran the release check on production with the five demo logins: **29/30**. The one failure is the
+Meridian question, which was refused as "unverified" with no claims. A read-only production query showed the
+evidence held every needed fact: the RM-071 number, seller Rivetlane, manufacturer Arcbeam, and the registrant's
+GSTIN on the registration scan. So the answer checks rejected the model's selection. The raw model output is not
+stored, so the exact rejected selection is unknown. The checks were not loosened on a guess. A refusal is the
+designed outcome when a selection cannot be verified.
+
+The independent audit returned **GO WITH DISCLOSED LIMITATIONS**: 30/32 production browser checks passed, two
+were unobserved and none failed. The two unobserved checks were the admin and client-user sign-ins. The owner's
+production run above covers them: it signed in as the admin and the client user. Both had their own roles, the
+client saw only its assigned client, both were refused processing health and team management where they should be,
+and both got 404 for an unassigned client. Before this hardening, the release check showed that answers succeeded
+during processing, but not that they overlapped in time. That gap is closed below.
+
+## Final targeted hardening
+
+### Query and processing overlap, measured
+
+`scripts/verify-release.mjs` now has an overlap step that does not count a successful answer as proof of
+concurrency. In a new client of "Release check A", it publishes a small digital invoice and prepares three
+questions. Then it uploads a three-page synthetic scan (`evaluation/release/fixtures/overlap-delivery-register.pdf`,
+143 KB, no text layer, made by `evaluation/release/overlap.ts`). It waits until the scan's status is Processing with
+pages still unread. Only then does it send all three questions at once:
+
+1. a same-client question about the Ready invoice;
+2. a same-client question that only the unpublished scan can answer;
+3. the second practice's owner asking about its own agreement.
+
+Afterwards it reads the status again and follows the scan until it is published. Overlap counts as **observed**
+only if all three hold:
+
+- Processing was seen before sending;
+- Processing was seen again after every answer came back;
+- every answer's server time is earlier than the scan's server Ready time.
+
+Otherwise the result is recorded as **unobserved**, never as passed.
+
+Local run, with real Gemini (`GEMINI_API_KEY_2`), 28/28 checks:
+
+| Event | Time (UTC, 2026-12-18) |
+|---|---|
+| Scan uploaded (server `created_at`) | 07:00:00.310 |
+| Processing seen, 0 of ? pages read; three questions sent | 07:00:00.398 |
+| Answers stored by the server | 07:00:01.051, 07:00:01.055, 07:00:02.046 |
+| Processing seen again after the answers, 0 of 3 pages read | 07:00:02.163 |
+| Scan published (server `ready_at`) | 07:01:29.595 |
+
+- **Same-client question:** used only the Ready invoice, and its snapshot recorded 1 Ready and 1 Processing.
+- **Question about the unpublished scan:** found none of its text (no files, status incomplete).
+- **Other practice:** used only its own agreement, with 0 Processing in its snapshot.
+- **After publication:** the scan's run number was found in the scan, with fresh retrieval, so the earlier evidence
+  was not reused. Asking again **reused** the new evidence.
+
+The scan's pages went back to the queue once in this run, because the model was busy. The scheduler resumed them
+and the scan published 89 s after upload. A first local run had shown this case as unobserved: the local stack has
+no scheduler, so the scan did not resume within the wait. The script now waits up to 7 minutes. Locally, a small
+script stood in for the scheduler by calling the signed job endpoint, as production's database scheduler does.
+
+**Production overlap:** the strengthened script must be run once more by the owner, after deploying this commit.
+It reads 3 scan pages and asks 4 more questions. Until that run, production overlap stays **unobserved**; the
+production evidence so far is the 14-step run, which shows correct answers during processing but not timing.
+
+### Layout-aware extraction
+
+Before changing any rule, I wrote four new held-out documents (`evaluation/heldout/`) and recorded their first
+contact. The change was then tuned only on the confirmed weaknesses of the unfamiliar set. It is general and bounded:
+
+- **Same-row pairing.** A known label alone on its line is paired with the nearest line to its right on the same
+  row: at least 60% vertical overlap, starting after the label, at most 70% of the page width away. Table lines
+  are left to the table rules. A label already paired by an older rule is skipped, so existing behaviour wins
+  whenever it succeeds.
+- **Field-specific validation.** The value must have the label's shape: a GSTIN pattern for GSTIN labels, a
+  readable date for date labels, an identifier-like code for number labels, a number for totals, and a short
+  non-numeric name for registration names. A value that is itself a label is refused. So a label never takes a
+  neighbouring label, a heading or the wrong kind of value. A unit test shows "Invoice Date" beside "Delivery
+  note", and "GSTIN" beside "Pending", both left empty.
+- **Labels inside tables.** A known label beside a value of its shape inside a table row or a table's heading line,
+  such as "TAX INVOICE | Invoice No. | TW/INV/0457".
+- **Table termination.** A table line with no description, whose first filled cell is a total label and whose last
+  is a number, is a total, not an item. This fixes the credit note's "Value of supply" printed under the quantity
+  column. An item always has a description, so no real item row can match.
+
+No identifiers, amounts, file names or expected values are in the rules.
+
+| Set | Measure | Before | After |
+|---|---|---|---|
+| Unfamiliar (tuning set) | Document type | 6/7 | 7/7 |
+| | Fields | 33/41 | 40/41 |
+| | Rows found / unexpected rows | 45/46, 1 extra | 46/46, 0 extra |
+| | Rows add up to the printed net | 3/4 | 4/4 |
+| | Cells, register rows | 41/41, 34/34 | 41/41, 34/34 |
+| | Expected warnings / possible false alarms | 3/3 / 11 | 3/3 / 8 |
+| | Facts on their cited page | 52/52 | 59/59 |
+| Held-out (blind before, see its README) | Document type | 2/4 | 4/4 |
+| | Fields | 12/25 | 20/25 |
+| | Rows found | 2/3 | 2/3 |
+| | Possible false alarms | 7 | 5 |
+| | Facts on their cited page | 12/12 | 20/20 |
+| Supplied fixtures | every quality column | unchanged | unchanged |
+| All | Wrong values (a field holding something not printed for it) | 0 | 0 |
+| All | Model calls / processing time | 1 / 1.3 s and 0 / 0.5 s | 1 / 1.0 s and 0 / 0.4 s |
+
+- **Specific fixes:** the two-column registration certificate went from 0/4 to 4/4. The scanned invoice went from
+  7/9 to 9/9, with the number and date that sat far from their labels. The credit note went from 7/8 to 8/8, with
+  the extra row gone and the net total found.
+- **First contact preserved:** the unfamiliar set's [first contact](../../evaluation/unfamiliar/results/first-contact.md)
+  and the held-out set's [first contact](../../evaluation/heldout/results/before-spatial.md) are unchanged.
+- **Held-out misses, not tuned away:** h2's status, and h4's side-by-side party panels and its single item row.
+  h4's parties are left empty, never swapped.
+- **Retrieval benchmark:** identical on every quality measure; only timings moved.
+
+**Extraction version.** The stored extraction's shape is unchanged, so `EXTRACTION_VERSION` stays 1. Existing
+documents are not reinterpreted. Their stored fields, facts, passages and index generation stay exactly as
+published. The new rules apply to new uploads, and to **Read again**. Read again processes the document as a new
+generation and publishes its fields, facts and passages together. The cache keys carry the generation, so earlier
+evidence and answers are not reused. Documents read before and after this change can sit side by side, each
+consistent with its own citations.
+
+**A matching answer-check fix.** In the overlap run, "What is the invoice total of LCR-2231?" was refused even
+though the evidence held the invoice's "Amount payable". The answer check required the fact's label to contain a
+single word of the question, and "amount payable" matched only as a vocabulary phrase. The check now also accepts
+a whole vocabulary phrase. A label sharing nothing with the question is still refused, and a test shows both cases.
+The answer version is now `source-bound-6`, so answers cached under the old checks are not reused.
+
+### Targeted vision recovery: not implemented
+
+Deterministic same-row recovery closed every confirmed weakness. It added no model calls, no wrong values and no
+lost citations. The remaining held-out misses are in digital PDFs whose text is already exact; their problem is
+which value belongs to which label, and a vision call would add cost without fixing that. A targeted call would
+also have to send a page region, validate the reading, cite it and reconcile it with the printed text. That is a
+new path through the worker and the quota, for no measured gain, so it was not built.
+
+The architecture is unchanged: PDF.js layout first, and Gemini vision only for pages without a text layer. Missing
+fields stay missing with a warning. Conflicting readings stay for a person. Printed amounts are never replaced
+by recalculated ones.
+
 ## Concurrency, recovery and tenant isolation
 
 The local release check covered the 14 steps in two new practices, with independent sessions:
@@ -229,7 +367,9 @@ became `a73a1c3`, while HEAD was `5e99eec` (its build id).
 
 ## Limitations
 
-- The signed-in production checks are not yet run (above).
+- Production overlap between queries and processing is not yet observed. The owner's production run predates the
+  overlap step; locally it was observed with real Gemini.
+- Held-out extraction still misses side-by-side party panels (h4) and one right-aligned status (h2).
 - The benchmark is small and synthetic, and shares its author with the code. Oracle acceptance measures the
   checks, not a model's choices.
 - Answers from facts are deliberately narrow. Coverage beyond single values still depends on the model.

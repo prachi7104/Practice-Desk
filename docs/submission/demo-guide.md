@@ -9,7 +9,7 @@ each role are in the private submission form, never in this repository.
 |---|---|---|---|
 | Rao & Menon Accountants | Juniper Transit | `01_steel_tax_invoice.pdf`, `02_timber_handwritten_scan.pdf`, `03_safety_footwear_invoice.pdf` | Owner, admin, the accountant, the client user |
 | Rao & Menon Accountants | Meridian Venue Works | `01_steel_distributor_invoice.pdf`, `02_credit_note_with_original_reference.pdf`, `03_manufacturer_registration_scan.pdf`, `04_GST_sectionwise_invoice_register.pdf` | Owner, admin |
-| Rao & Menon Accountants | Document Intake | empty; use it for uploads | Owner, admin |
+| Rao & Menon Accountants | Document Intake | empty at seeding; earlier reviewers may have uploaded here | Owner, admin |
 | Shah Ledger Partners | Cedar Fulfilment | `01_cold_chain_service_notice.pdf`, `02_vendor_agreement_24_pages.pdf` | Its owner only |
 
 Five accounts: Rao & Menon's owner, admin, an accountant and a client user (both assigned to Juniper Transit
@@ -17,6 +17,11 @@ only), and Shah Ledger's owner.
 
 The files in `04_OCR_And_Recovery` and the Cedar receiving log are not preloaded. They come from the
 assignment's fixture pack, which is not in this repository. Upload them from your copy as described below.
+
+**Upload into a fresh client.** Before uploading anything, sign in as Rao & Menon's owner, choose **New client**
+and create one with any name (for example "Review uploads ‹today's date›"). Use it wherever this guide says
+Document Intake. A new client starts empty, so duplicate detection, answer reuse and the health counts are not
+affected by what other reviewers uploaded. The practice holds at most 20 clients.
 
 **Navigation.** After signing in you land on your practices. Pick one for its **Overview**; the sidebar has
 **Documents**, **Ask AI** and, for owners and admins, **Team members**. The switcher at the top changes practice
@@ -34,12 +39,12 @@ Sign in as Rao & Menon's owner.
    CT-205). It shows **Needs review**. Under **Warnings**: the printed total 273,877.48 differs from net
    232,036.00 plus tax 41,766.48 by **₹75.00**. The app reports this and does not correct it. The handwritten
    note "Recheck freight - hold for review" is flagged as handwriting for review.
-3. **Scanned invoice (upload).** Open **Document Intake** and upload `04_OCR_And_Recovery/03_scanned_invoice.png`.
+3. **Scanned invoice (upload).** Open your fresh client and upload `04_OCR_And_Recovery/03_scanned_invoice.png`.
    It moves from Uploading to Processing to Ready, usually within a minute. It uses one Gemini call from the
    free daily quota. Open it: Quartz Paper Co. to Pine Studio, QP-2026-031. The rows add to 3,240.00 but the
    printed total is 3,250.00, so a **₹10.00** mismatch is shown. "Recheck freight" is flagged as handwriting and
    an unreadable mark is kept as unreadable (`illegible`), never guessed. Missing values read "Not stated", not 0.
-4. Optional: upload `timber_invoice_handwritten_rotated.jpg` to Document Intake. It is turned upright before
+4. Optional: upload `timber_invoice_handwritten_rotated.jpg` to your fresh client. It is turned upright before
    reading.
 
 ## B. Tenant-aware questions (2 min)
@@ -85,7 +90,7 @@ the scope list gives no agreement citation.
 
 ## D. Recovery and concurrency (3 min)
 
-Sign in as Rao & Menon's owner and stay in **Document Intake** for the whole sequence. Use one browser window per
+Sign in as Rao & Menon's owner and stay in your fresh client for the whole sequence. Use one browser window per
 client: switching client in the same tab cancels uploads that have not finished, by design. If you also show
 Juniper and Meridian, use a separate signed-in session for each (for example the accountant for Juniper in one
 browser, the owner on Meridian in a private window), and Shah Ledger's owner in a third.
@@ -122,7 +127,7 @@ what is left; a temporary failure is retried without repeating or duplicating an
 show live; it is covered by the integration tests
 [`tests/integration/jobs.test.ts` lines 105–153](../../tests/integration/jobs.test.ts#L105-L153), which run in CI.
 
-Keep the damaged file in Document Intake, not in Juniper, Meridian or Cedar. Answers are reused only while every
+Keep the damaged file in your fresh client, not in Juniper, Meridian or Cedar. Answers are reused only while every
 document in scope is Ready, so a failed file in a demo client would stop F's answer reuse there (retrieval reuse
 still works).
 
@@ -171,8 +176,10 @@ checked locally in the same way during the final remediation
    limit, how many questions were answered without a new model call, and answer times. It covers this practice
    only, and the accountant and client user do not see it.
 
-Practices named "Release check A …" or "Release check B …" may appear in the owners' lists. They were created
-by the release check (`scripts/verify-release.mjs`) and hold only synthetic files.
+**Ignore the release-check data.** Practices named "Release check A" and "Release check B" (some older ones carry
+a date) may appear in the owners' lists, with clients named "Synthetic client …" and "Overlap client …". The
+release check (`scripts/verify-release.mjs`) created them; they hold only synthetic files and are not part of the
+demo.
 
 ## If something looks wrong
 
