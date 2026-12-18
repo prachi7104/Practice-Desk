@@ -41,8 +41,11 @@ is labelled as local, CI or production.
 - **Public repository.** The repository is public. Its history was rewritten with the owner's approval to remove
   fixture-derived material and the personal email address; commit ids in these documents are the rewritten ones.
 
-**Verdict: GO.** The paced model-only production check (`--model-only`) is the owner's last step; its result is
-recorded in [Production release checks](#production-release-checks) when run.
+- **Final production check.** 18/19 on build `1a0dfcaa29e1`. The one miss is a correct refusal: the scan's invoice
+  number was misread, so no document prints the number asked about. The same question about the opened document is
+  answered. See [Final production run](#final-production-run-1819).
+
+**Verdict: GO.** Development is frozen. Commits after `1a0dfca` change documentation only.
 
 ## Commits
 
@@ -68,9 +71,10 @@ recorded in [Production release checks](#production-release-checks) when run.
 | `1168ba6` | Release check paces model questions, adds `--model-only`, and checks every requested part with its citation | |
 | `e8dfb9a` | Questions with several parts go to the model, not to a single extracted value; `source-bound-7` | |
 | `9e4f3a0` | Handwritten notes found by search (migration `20261219040000`, `bm25-6`) and quoted only for review | 50254929655 success (before the rewrite, as `244d578`) |
-| `0dfea85` | Fixture-derived material and personal details removed from the tree | 50257915740 |
+| `0dfea85` | Fixture-derived material and personal details removed from the tree | 50257915740 cancelled by the next push, which passed |
+| `1a0dfca` | Retry of an overloaded model, one corrected selection, every requested part accounted for; `source-bound-8` | 50275560414 success; **deployed** |
 
-Later commits change documentation only. The deployed application is the code of `9e4f3a0`; see [Release identity](#release-identity-and-public-repository).
+Later commits change documentation only. The deployed application is the code of `1a0dfca`; see [Release identity](#release-identity-and-public-repository).
 
 ## 7B. Unfamiliar-document evaluation
 
@@ -368,6 +372,12 @@ by recalculated ones.
 | 2026-12-18 05:05–05:06 UTC | `9b39f152f09a` | 29/30: accounts 8/8, concurrency 14/14, model 7/8 (Meridian refused as unverified) |
 | 2026-12-18 07:54–07:55 UTC | `5c447ba278eb` | 31/36: accounts 8/8, concurrency 14/14, **overlap 6/6**, model 3/8 |
 | 2026-12-18 09:56–09:57 UTC | `73f7c3335f00` | 15/18 (`--model-only`): health and accounts 9/9, setup 1/1, model 5/8 |
+| 2026-12-18 10:30–10:31 UTC | `1a0dfcaa29e1` | **18/19** (`--model-only`): health and accounts 9/9, setup 1/1, model 8/9 |
+
+Taken together, the owner's production runs show: account, role, client and cross-practice checks passed in every run;
+the 14 concurrency steps passed in both full runs; the 6 overlap checks passed in the one run that has them. The
+concurrency and overlap steps ran on the earlier builds named above, not on `1a0dfcaa29e1`. The changes since touch
+only answering, one search function and the release script, not uploads, the queue, the worker or access.
 
 The 31/36 report is kept as recorded (`release-check-5c447ba-31of36.json`, outside the repository, like every report
 holding statuses and timings only).
@@ -472,6 +482,30 @@ as asking for a name. Those rules stop a name being given as the answer to anoth
 The release check gains one question: the same scan asked about as the opened document, without its number. The
 question by number stays, and its report now records the number each document prints.
 
+### Final production run: 18/19
+
+Build `1a0dfcaa29e1`, 2026-12-18 10:30:44–10:31:05 UTC, report `release-check-1a0dfca.json` (outside the repository).
+Four Gemini calls, all HTTP 200, so the overload retry was not needed in this run.
+
+- Cedar clause and paraphrase: answered, agreement page 13. Juniper's seller: answered from fields.
+- Meridian: complete, all three parts cited, no other GSTIN, from fields without a model call.
+- Unsupported question: not answered. Citation opened. The repeat was reused in 299 ms without a model call.
+- The scan asked about as the opened document: partial, review required, note and total both cited.
+- **The scan asked about by number: refused.** This is the one miss.
+
+The miss, from production's stored answer (read-only):
+
+| Question | Finding |
+|---|---|
+| Was the number read correctly? | No. The page prints `PCS-7714`; this upload is stored as `POS-7714`. The morning's upload of the same file was read as `PCS-7714`. |
+| Did the named-document rule resolve the right invoice? | It resolved none, correctly: no document in the client prints `PCS-7714`. |
+| Were the note and the total retrieved? | Yes, both, from the scan. |
+| What refused the answer? | The answer checks. The model call succeeded, and nothing it could select comes from a document printing that number. |
+
+**No change was made.** Accepting a number that differs by one character would also answer a question about one invoice
+from another, since real invoice numbers often differ by one character. The check stays in the script as a failure,
+and the misread is disclosed under [Limitations](#limitations).
+
 ## Concurrency, recovery and tenant isolation
 
 The local release check covered the 14 steps in two new practices, with independent sessions:
@@ -525,6 +559,7 @@ became `cd2396b`, while HEAD was `c72d024` (its build id).
   deployments made before the rewrite (`9b39f152f09a`, `5c447ba278eb`, `244d5788c6e9`) name the pre-rewrite commits
   of the same code. A local backup of the old history is kept outside the repository, and no other branch exists on
   GitHub.
-- **Deployed build id:** given in the final message, from `/api/health` after the redeploy of the rewritten head.
+- **Deployed build id:** `1a0dfcaa29e1`, from `/api/health`: commit `1a0dfca` of this repository. It was not
+  redeployed for the documentation commits after it, so the live build is exactly the one checked.
 - **Public candidate:** the separate sanitized copy is no longer needed; the repository itself is the public one.
   [`phase-7-source-manifest.json`](phase-7-source-manifest.json) records that candidate as it was built.

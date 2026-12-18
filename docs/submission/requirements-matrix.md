@@ -6,8 +6,10 @@ production; the deployed commit and build id shown by `/api/health` are in the
 [Phase 7 report](../reports/phase-7-competitive-hardening.md#release-identity-and-public-repository). Hosted
 migrations run up to `20261219040000_retrieve_annotations.sql`. Earlier releases: `faa4dc4` (Phase 6 deployment),
 `b523cd6` (final remediation). Commit ids are those after the history rewrite described there.
-It is matched to this tree by a source manifest; see the
-[Phase 7 report](../reports/phase-7-competitive-hardening.md).
+
+**Final production check:** 18/19 on build `1a0dfcaa29e1` (accounts and isolation 8/8, real answers 8/9). The miss is a
+correct refusal: a scan's invoice number was misread. Concurrency 14/14 and overlap 6/6 passed in the earlier full
+runs. Details: [evaluation](evaluation.md), checks 24–26.
 
 **Evidence kinds** used below:
 
@@ -79,7 +81,7 @@ exists but was not shown in that setting.
 | Seller vs manufacturer vs GST registrant vs bill-to | Facts carry roles; manufacturer→registrant link by printed name | Live chat Q3 (Meridian), Q5 (Juniper); Fixture DB role tests | B | Met | Only exact-name links between documents |
 | A clause in the middle of a long agreement | Clause passages with section paths; BM25 with deadline and title boosts | Live chat Q1: §13.2, page 13; Fixture DB: §13.2 ranked 1st–2nd for paraphrases | C | Met | Word matching only, no embeddings |
 | "Not found in the indexed documents" | `not_found` when nothing is retrieved; `unverified` when nothing could be checked | Fixture DB: no evidence for an unrelated question; Live chat Q6: nothing invented | F | Partly met | A model that declines shows "could not verify", not "not found" (see evaluation) |
-| Conflicts shown | Two comparable statements (same wording apart from their values, same heading, no stated precedence or amendment) give status `conflict` with both cited (`src/lib/answers/grounding.ts`). Several GSTINs under one name are refused unless the question names one, and stay in the cited evidence | Unit: `tests/unit/chat-compatibility.test.ts` (genuine conflicts; exceptions, units, headings, amendments and multiple registrations are not conflicts). Fixture DB: eight Mallowleaf Events GSTINs all retrieved | B | Met, locally | Only near-identical statements are recognised as comparable; differently worded disagreements are shown as evidence, not labelled. Not yet deployed |
+| Conflicts shown | Two comparable statements (same wording apart from their values, same heading, no stated precedence or amendment) give status `conflict` with both cited (`src/lib/answers/grounding.ts`). Several GSTINs under one name are refused unless the question names one, and stay in the cited evidence | Unit: `tests/unit/chat-compatibility.test.ts` (genuine conflicts; exceptions, units, headings, amendments and multiple registrations are not conflicts). Fixture DB: eight Mallowleaf Events GSTINs all retrieved | B | Met, locally | Only near-identical statements are recognised as comparable; differently worded disagreements are shown as evidence, not labelled |
 | Structured questions answered without a model | `deterministicSelection` before the model, through the same checks ([LLD](../../LLD/README.md#answers-from-facts)) | Unit: `chat-deterministic.test.ts` (missing key, quota, busy, timeout); Benchmark: 6/37 answered, 0 wrong; Capacity: 2/2 | B | Met | Clear values of one named document only |
 | Reuse with key, scope, limit and invalidation | `private.search_cache`: firm, workspace, document, normalised question, ranking version, snapshot; 15 minutes; 200 per workspace | Live chat Q2 reused in 83 ms; Phase 4 smoke: publish moved the index and withheld stale history; Phase 6 local test: other-case question reused retrieval | F | Met | Answers are reused only when every document in scope is Ready |
 | Open the original evidence | Citation link to the inspector at the cited page and region, pinned to its generation | Phase 4 smoke: opened p. 13 with §13.2 highlighted; old link shows "Citation superseded" | C | Met | |
@@ -89,7 +91,7 @@ exists but was not shown in that setting.
 | Requirement | Where | Status | Limitation |
 |---|---|---|---|
 | Live demo | https://practice-desk-sable.vercel.app, `/api/health` ok | Met | Free plans pause an unused database after a week |
-| Repository and commit SHA | Public repository `prachi7104/Practice-Desk`, main; history rewritten to remove fixture-derived material and the personal email | Done | The deployed commit is recorded in the Phase 7 report |
+| Repository and commit SHA | Public repository `prachi7104/Practice-Desk`, main; deployed commit `1a0dfca`, build `1a0dfcaa29e1` | Done | Commits after `1a0dfca` change documentation only |
 | HLD and LLD folders | [HLD](../../HLD/README.md), [LLD](../../LLD/README.md) | Met | |
 | Tests and evaluation | [Evaluation](evaluation.md), CI on every push | Met | Queue tests need a database no worker uses, so they run only in CI |
 | Tool disclosure, no credentials committed | [README](../../README.md#built-with); [preflight](../reports/phase-6-submission-preparation.md#security-preflight) | Met | |
@@ -100,6 +102,10 @@ exists but was not shown in that setting.
 - Members and documents cannot be removed, and ownership cannot be transferred.
 - PDF form fields are read only as page text (text and choice values); ticked boxes and notes go to the model as pictures.
 - No semantic (embedding) search. Measured and deferred: [benchmark](../../evaluation/retrieval/README.md#decisions).
+
+**Known limitation seen on production:** a blurred scan's invoice number can be misread (`PCS-7714` as `POS-7714`)
+without a warning. A question using the printed number is then refused, never answered from the wrong document. Opening
+the document and asking there works, and **Read again** reads it afresh.
 
 **Missing evidence** (the feature exists; this setting was not shown):
 - A full 50-PDF workspace on production. It was run through the browser on the local stack (capacity run), with the
