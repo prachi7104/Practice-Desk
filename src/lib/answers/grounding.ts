@@ -7,7 +7,7 @@ import { canonicalWording, sourceSentences } from "./source-wording";
 // 5: facts only from the document a question names, quotable numbered clauses, invoice issuers as sellers, answers
 // from facts without a model. 4: question-to-evidence compatibility and explicit conflicts. A new version withholds
 // older cached answers.
-export const ANSWER_VERSION = "source-bound-6";
+export const ANSWER_VERSION = "source-bound-7";
 const evidenceId = z.string().min(1).max(100);
 const selectionSchema = z.strictObject({
   kind: z.enum(["excerpt", "fact"]),
@@ -40,12 +40,30 @@ export function eligibleExcerpts(item: Evidence) {
   return !item.fact && item.kind !== "annotation" ? sourceSentences(item.text) : [];
 }
 
+// A handwritten note may be quoted only whole, only for a question about handwriting or notes, and always marks the
+// answer for review: handwriting is read by a model and can be misread.
+const asksAboutHandwriting = (question: string) => /handwrit|annotat|scribbl|\b(?:pen|hand|written) ?notes?\b|\bnotes? (?:written|in pen|by hand)\b|handwritten note/i.test(question);
+export function quotableNote(item: Evidence) {
+  const text = item.text.trim();
+  return !item.fact && item.kind === "annotation" && text && !/\[illegible\]/i.test(text) && text.length <= 1100 ? text : null;
+}
+/** What the model may quote from an item: its eligible sentences, or a handwritten note whole. */
+export function quotable(item: Evidence) {
+  const note = quotableNote(item);
+  return note ? [note] : eligibleExcerpts(item);
+}
+
 type Checked = { claim: Claim; topical: boolean };
 
 /** The selected wording must be a whole eligible sentence of the item, and must not be a general rule that another
  * clause in the evidence explicitly overrides for what this question asks about. */
 function excerpt(item: Evidence, selection: Selection, question: string, evidence: Map<string, Evidence>): Checked | null {
   if (!selection.wording || selection.roleEvidenceId) return null;
+  const note = quotableNote(item);
+  if (note) {
+    if (!asksAboutHandwriting(question) || canonicalWording(note) !== canonicalWording(selection.wording)) return null;
+    return { claim: { text: note, sources: [cite(item, note)] }, topical: true };
+  }
   const quote = eligibleExcerpts(item).find((sentence) => canonicalWording(sentence) === canonicalWording(selection.wording!));
   if (!quote || overriddenFor(question, item, evidence.values())) return null;
   const terms = queryTerms(question);
@@ -150,7 +168,7 @@ export function validateAnswer(value: unknown, evidence: Evidence[], question: s
       claims.push(claim);
       kinds.push(item.fact?.kind);
     }
-    review ||= !!item.fact?.review || !!byId.get(selection.roleEvidenceId ?? "")?.fact?.review;
+    review ||= !!item.fact?.review || !!byId.get(selection.roleEvidenceId ?? "")?.fact?.review || item.kind === "annotation";
   }
   // A sentence that is not itself about the question may only accompany an on-topic sentence of the same clause,
   // such as "This specific rule overrides the standard deadline." after the rule it qualifies.

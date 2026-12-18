@@ -184,6 +184,11 @@ it.runIf(!!url && !!fixtureRoot && !!savedOcr)("retrieves real UBI fixture evide
     expect(crowded.find(({ fact }) => fact?.role === "seller")?.fact?.value).toBe("Halcyon Forge Supply");
     execute(`delete from public.documents where id = ${quote(busy)};`);
 
+    // A handwritten note holds only what was written, so a question about "the handwritten note" must still find it.
+    const handwritten = retrieve("meridian", "What does the handwritten note on the registration scan say?");
+    report("Meridian handwritten note", handwritten);
+    expect(handwritten.some(({ kind, filename }) => kind === "annotation" && filename === "03_manufacturer_registration_scan.pdf")).toBe(true);
+
     const invoice = retrieve("meridian", "Which invoice has reference RM-071?", files.get("01_steel_distributor_invoice.pdf"));
     expect(invoice.some(({ fact, text }) => fact?.value === "RM-071" || /\bRM-071\b/.test(text))).toBe(true);
 
