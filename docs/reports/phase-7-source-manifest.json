@@ -1,7 +1,7 @@
 {
- "sourceCommit": "8f7721f",
- "candidateTree": "c1c64a2e0f26cf469ab40b74ef098802f7f8bcea",
- "fileCount": 373,
+ "sourceCommit": "6a016b8",
+ "candidateTree": "bf39ac497df86329b6df776fe677d40a70f28d99",
+ "fileCount": 375,
  "note": "Public candidate built from the private tree at sourceCommit by the sanitization rules. Each file is listed with its SHA-256 as copied; withheld files are listed with the reason. Git line-ending normalisation can make blob ids differ from these hashes.",
  "excluded": [
   {
@@ -417,8 +417,8 @@
   },
   {
    "path": "docs/reports/phase-7-competitive-hardening.md",
-   "bytes": 15070,
-   "sha256": "3d333c700ab7a19c57330472873aed1fe44e99b74ea6ca998a355b86a35371db"
+   "bytes": 18530,
+   "sha256": "0600d70d760aa2444c7e4c668a4bd30bf5a9c664deed0ebddb353e70d32f9909"
   },
   {
    "path": "docs/reports/phase-7-screenshots/processing-health-1440.png",
@@ -429,6 +429,11 @@
    "path": "docs/reports/phase-7-screenshots/processing-health-390.png",
    "bytes": 34421,
    "sha256": "aedd4e63037c67d386e63173b1c765c29a2dcb178bf4d2992b00abf75c18d7c1"
+  },
+  {
+   "path": "docs/reports/phase-7-source-manifest.json",
+   "bytes": 62477,
+   "sha256": "7663a1e5774cadc0ac21273f97fb9bacfe30a64dc59c13beb571fccfd2f540fd"
   },
   {
    "path": "docs/submission/demo-guide.md",
@@ -442,8 +447,8 @@
   },
   {
    "path": "docs/submission/requirements-matrix.md",
-   "bytes": 16346,
-   "sha256": "9149b7fbf21ad919454b567f7728d3ccca2079cd2301ab3bb09856ee4fc605fd"
+   "bytes": 16343,
+   "sha256": "bc4fe96bfc0da5729a246a687540b258d37d3f9ee39da181a3b9c1cd6c16ece4"
   },
   {
    "path": "eslint.config.mjs",
@@ -537,8 +542,8 @@
   },
   {
    "path": "evaluation/retrieval/README.md",
-   "bytes": 7301,
-   "sha256": "ba0bb4ec578f493b85ffd15d591d5e354b99c86cd3e3249c4dca9b77a67fdd7a"
+   "bytes": 8769,
+   "sha256": "f9b0fa1096145b5ec7abd33eb82312f21bee3f256e266d4ecd89fbb3509807ad"
   },
   {
    "path": "evaluation/retrieval/results/before-answer-fixes.json",
@@ -552,13 +557,13 @@
   },
   {
    "path": "evaluation/retrieval/results/benchmark.json",
-   "bytes": 15219,
-   "sha256": "67a8898edd831ec9cf2d24454b9fedd4d74f7bbf8a41b00b406aad1983bc46e0"
+   "bytes": 15220,
+   "sha256": "baeb87f1e4ad9371824624c132989551b2200c4c16555d8e21f1625cfdaa90e2"
   },
   {
    "path": "evaluation/retrieval/results/benchmark.md",
-   "bytes": 7613,
-   "sha256": "01518ff07bacd470f968a333560647fb019db585a6586d2328b5c2d4867e6065"
+   "bytes": 7614,
+   "sha256": "e0d1ffa3572bbdabf773d8eac8dd2fc5584c3ec750cae0e5c1219b9a2688255e"
   },
   {
    "path": "evaluation/retrieval-experiment/datasets/corpus-manifest.json",
@@ -602,8 +607,8 @@
   },
   {
    "path": "evaluation/retrieval-experiment/README.md",
-   "bytes": 9364,
-   "sha256": "31b77f80808ffe4d826f6c37f6b990fb52a600437b04cf12399f3e5d4ac0f295"
+   "bytes": 9396,
+   "sha256": "454d2212e93eb01fa3441015e2d9c86ce0dc86f7e3bd1d8e99f1c14058cd4e13"
   },
   {
    "path": "evaluation/retrieval-experiment/results/aggregate-results.json",
@@ -857,8 +862,8 @@
   },
   {
    "path": "LLD/README.md",
-   "bytes": 35208,
-   "sha256": "9636100a4ff44048f083c761896df790a26914f07990a899b2783357514b2abc"
+   "bytes": 35405,
+   "sha256": "b0887b2f04a7c22cd61b0378aaab64ea7418b765fa381e962109441451e7020d"
   },
   {
    "path": "next.config.ts",
@@ -892,8 +897,8 @@
   },
   {
    "path": "scripts/verify-release.mjs",
-   "bytes": 19060,
-   "sha256": "5533fa3712a524d61a43917e84e9d7fd80f58aea61e10afd88413ad27000d1a2"
+   "bytes": 19849,
+   "sha256": "e1dcfa43b25b4333e3778ca18cb85322c16b68b5c47da93e933a130cd9195cb8"
   },
   {
    "path": "scripts/world.ts",
@@ -1537,18 +1542,18 @@
   },
   {
    "path": "src/lib/retrieval/assemble.ts",
-   "bytes": 3974,
-   "sha256": "ec2b57377829f5a0f59ccbafeb5e78967cb83f6eac1063bca56aa9c8b064dc37"
+   "bytes": 4691,
+   "sha256": "d9f0b4054b03502de0c96459e0793e657dcd510aabf93413c98709f744aab4a4"
   },
   {
    "path": "src/lib/retrieval/evidence.ts",
    "bytes": 1878,
-   "sha256": "8bbfa9277245e8d60bf0704712873f9829587044889c9bea02a71f59831aae66"
+   "sha256": "435b92a0721099682fe0c5b1e38a4a070debd9a165d001ec87b8fc4d49ac2dc3"
   },
   {
    "path": "src/lib/retrieval/query.ts",
-   "bytes": 3594,
-   "sha256": "5dcd2829e43462a4fa7d737e42222f67ff6fe298a3e7249fe1d837376d80f5ba"
+   "bytes": 4037,
+   "sha256": "ffafe9e6005201d41ca7775a22a52fe2cddcfe1b1f03eaa83fd2003c584e6d03"
   },
   {
    "path": "src/lib/supabase/admin.ts",
@@ -1731,6 +1736,11 @@
    "sha256": "e0c010a135f3f3e6f81df76811961a444792a3f951883266594e1135091202e7"
   },
   {
+   "path": "supabase/migrations/20261219030000_retrieve_named_roles.sql",
+   "bytes": 12750,
+   "sha256": "6eb00dffffa1b02f435109c18349c7bb440796c4fe6de5470987315d50af1179"
+  },
+  {
    "path": "tests/chat-history-smoke.mjs",
    "bytes": 4807,
    "sha256": "2618f4227e0a6d46f0def899bf34edf78c71439d4f361afdfb24846b3df291fe"
@@ -1807,13 +1817,13 @@
   },
   {
    "path": "tests/unit/chat-fixtures.test.ts",
-   "bytes": 17778,
-   "sha256": "1a2e8745c15424a019d586da97fc6dcee8b5bb0f300db4b9a32fff0f3fd9857d"
+   "bytes": 20279,
+   "sha256": "158aface2a95cc09f26fbac2669e2b0af6a4ad0fcbf970319109897b3ecd8d1f"
   },
   {
    "path": "tests/unit/chat-grounding.test.ts",
-   "bytes": 8848,
-   "sha256": "554284f73a086ee557dbab339b73a610f6a638074fcdb29b0e0cd744d249e8d7"
+   "bytes": 10657,
+   "sha256": "f9b6745e6eb66dd4c2e8b9d8d918aafe9f0ee4b96cf72bc6f84360258b3b1a0b"
   },
   {
    "path": "tests/unit/chat-mutations.test.ts",
