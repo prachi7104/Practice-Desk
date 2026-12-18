@@ -1,0 +1,71 @@
+{
+ "files": 50,
+ "batches": [
+  {
+   "files": 20,
+   "acceptedMs": 9958
+  },
+  {
+   "files": 20,
+   "acceptedMs": 4012
+  },
+  {
+   "files": 10,
+   "acceptedMs": 5600
+  }
+ ],
+ "ready": 50,
+ "failed": 0,
+ "allReadyMs": 21735,
+ "fiftyFirst": {
+  "documentsBefore": 50,
+  "documentsAfter": 50
+ },
+ "questions": [
+  {
+   "question": "What is the invoice total of CAP-0037?",
+   "http": 201,
+   "ms": 183,
+   "status": "answered",
+   "generation": "deterministic",
+   "retrieval": "fresh",
+   "answer": [
+    "Invoice total \u00c2\u00b7 16521.00"
+   ],
+   "firstEvidence": "cap-37.pdf p1"
+  },
+  {
+   "question": "Who is the seller on invoice CAP-0012?",
+   "http": 201,
+   "ms": 128,
+   "status": "answered",
+   "generation": "deterministic",
+   "retrieval": "fresh",
+   "answer": [
+    "seller \u00c2\u00b7 Cobalt Trading Company 12"
+   ],
+   "firstEvidence": "cap-12.pdf p1"
+  },
+  {
+   "question": "Which invoice is for packing crates type 44?",
+   "http": 201,
+   "ms": 134,
+   "status": "unavailable",
+   "generation": "fresh",
+   "retrieval": "fresh",
+   "answer": null,
+   "firstEvidence": "cap-44.pdf p1"
+  },
+  {
+   "question": "What is the bank account for invoice CAP-0005?",
+   "http": 201,
+   "ms": 223,
+   "status": "unavailable",
+   "generation": "fresh",
+   "retrieval": "fresh",
+   "answer": null,
+   "firstEvidence": "cap-05.pdf p1"
+  }
+ ],
+ "environment": "local disposable Supabase stack and local production build; model calls blocked (stub provider)"
+}

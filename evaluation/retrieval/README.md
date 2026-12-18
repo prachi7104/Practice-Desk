@@ -31,8 +31,8 @@ those rows are reported as missed. These figures are from the local disposable s
 
 ## Results
 
-[`results/benchmark.md`](results/benchmark.md) is the current run; [`results/before-answer-fixes.md`](results/before-answer-fixes.md)
-is the same harness with the answer-check changes below reverted.
+[`results/before-answer-fixes.md`](results/before-answer-fixes.md)
+is the same harness with the answer-check changes below reverted. The table below compares it with the run after those changes, before the ranking change described further down.
 
 | | Held-out (27) before | after | Held-out 2 (10) before | after |
 |---|---|---|---|---|
@@ -66,6 +66,30 @@ Two more general fixes: a clause sentence that starts with its number ("9.1 Dama
 be quoted (a full stop between digits no longer ends the sentence), and "Who issued invoice X?" now asks for the
 seller (only for invoices, bills and credit notes; "issued to" is the buyer). The 11 earlier grounding regressions,
 the 23 compatibility tests and the 17 cases replayed from the retrieval experiment still pass.
+
+## After the capacity run
+
+The 50-invoice capacity run (`evaluation/capacity/`) showed that the ranker treated each passage alone. A question
+naming invoice CAP-0037 found that invoice's number, but other invoices' totals filled the slots for "total".
+Migration `20261219020000_retrieve_named_document.sql` adds one ranking term: passages from a document that prints
+a number or code the question names get +3. `RETRIEVAL_VERSION` is now `bm25-4`, so cached evidence from the old
+ranking is not reused. [`results/benchmark.md`](results/benchmark.md) is the run after this change. Compared with
+the run before it:
+
+| | Held-out (27) | Held-out 2 (10) | Tuning (9) |
+|---|---|---|---|
+| Recall@8 | 21/22 → 21/22 | 6/7 → 7/7 | 8/8 → 8/8 |
+| Correct selection accepted (oracle) | 13/22 → 15/22 | 5/7 → 5/7 | 6/8 → 6/8 |
+| Wrong selection accepted | 0/5 → 0/5 | 0/3 → 0/3 | 0/1 → 0/1 |
+| Answered without a model | 3/22 → 4/22 | 2/7 → 2/7 | 1/8 → 1/8 |
+| Deterministic answers that were wrong | 0 → 0 | 0 → 0 | 0 → 0 |
+
+Questions whose rank changed:
+
+- B20, "Who is the buyer on invoice LCR-2231?", moved from rank 7 to rank 2 and is now answered from facts.
+- B22, "Who issued invoice BW-5520?", moved from rank 4 to rank 2.
+- B36 moved from rank 5 to rank 2, and B34 moved from unranked to rank 7.
+- F01, the Juniper steel supplier, moved from rank 3 to rank 7. It is still within the evidence shown.
 
 ## Decisions
 
