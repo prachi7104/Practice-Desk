@@ -43,6 +43,7 @@ export function ChatAnswer({ workspaceId, result, selected, onSelect }: {
       {message && <p>{message}</p>}
       {result.unavailable && <p className="text-muted-foreground">{reasons[result.unavailable]}</p>}
       {result.answer?.uncertainty && <p className="text-muted-foreground">{uncertainty[result.answer.uncertainty]}</p>}
+      {!!result.answer?.missing?.length && <p className="text-muted-foreground">Could not verify: {result.answer.missing.join(", ")}.</p>}
       {(result.processing > 0 || result.failed > 0) && (
         <p className="text-muted-foreground">
           {result.ready} ready · {result.processing} processing or being refreshed · {result.failed} failed

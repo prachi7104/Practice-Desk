@@ -37,10 +37,9 @@ describe("deterministic answers", () => {
     expect(answer("What is the invoice total of OK-101?")?.claims[0]?.text).toBe("Invoice total · 1180.00");
     expect(deterministicSelection("What is the subtotal of OK-101?", evidence)).toBeNull();
   });
-  it("leaves a question that asks for more than one thing to the model", () => {
+  it("leaves a question to the model when one of the things it asks for is not a clear field", () => {
     // The total is there, but the question also asks for something else: a single value would look complete.
     expect(deterministicSelection("What does the note on invoice OK-101 say, and what is its total?", evidence)).toBeNull();
-    expect(deterministicSelection("Who is the seller on invoice OK-101 and what is its total?", evidence)).toBeNull();
     expect(deterministicSelection("Who issued invoice OK-101, and when?", evidence)).toBeNull();
     // A single request is still answered from the field.
     expect(answer("What is the invoice total of OK-101?")?.claims[0]?.text).toBe("Invoice total · 1180.00");

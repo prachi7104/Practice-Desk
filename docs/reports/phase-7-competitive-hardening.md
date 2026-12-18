@@ -35,6 +35,9 @@ is labelled as local, CI or production.
   was evaluated and not built.
 - **Answering fix.** The release check's stricter claim checks found two defects, now fixed: a question with two parts
   could be answered "complete" from one extracted value, and a handwritten note could never be found or quoted.
+- **Final answering fix.** The paced model-only run passed 15/18. Two misses were Gemini answering 503, the third a
+  scan whose invoice number had been misread. Retries of a 503, one corrected selection, and an account of every
+  requested part were added; see [Third production run](#third-production-run-1518).
 - **Public repository.** The repository is public. Its history was rewritten with the owner's approval to remove
   fixture-derived material and the personal email address; commit ids in these documents are the rewritten ones.
 
@@ -364,6 +367,7 @@ by recalculated ones.
 |---|---|---|
 | 2026-12-18 05:05–05:06 UTC | `9b39f152f09a` | 29/30: accounts 8/8, concurrency 14/14, model 7/8 (Meridian refused as unverified) |
 | 2026-12-18 07:54–07:55 UTC | `5c447ba278eb` | 31/36: accounts 8/8, concurrency 14/14, **overlap 6/6**, model 3/8 |
+| 2026-12-18 09:56–09:57 UTC | `73f7c3335f00` | 15/18 (`--model-only`): health and accounts 9/9, setup 1/1, model 5/8 |
 
 The 31/36 report is kept as recorded (`release-check-5c447ba-31of36.json`, outside the repository, like every report
 holding statuses and timings only).
@@ -422,6 +426,52 @@ agreement), answer versions, or cache rules (Cedar has no failed or processing d
 - Not passed locally: Meridian, refused once as above, and the repeat. The local Cedar client holds a failed test
   file, and answers are not reused while one exists; production's Cedar has none.
 
+### Third production run: 15/18
+
+The report is kept as recorded (`release-check-final.json`, outside the repository). Its three misses have two
+causes, read from production's call ledger and stored answers (read-only):
+
+| Check | Answer | Gemini call | Evidence held the answer? | Cause |
+|---|---|---|---|---|
+| Cedar paraphrase | unavailable, `provider` | 503 after 708 ms | Yes: clause 13.2, page 13, ranked first | Provider overload; no selection was made |
+| Meridian, three parts | unavailable, `provider` | 503 after 1,078 ms | Yes: seller, manufacturer and the linked registration | Provider overload; no selection was made |
+| Scan note and total | unavailable, `unverified` | 200, valid | Note and total yes, but **no document prints `PCS-7714`** | The reader had read the blurred number as `POS-7714` on this upload (the morning's upload of the same file was read correctly) |
+
+Retrieval, vocabulary, question compatibility and cache rules were not involved. The refusal on the scan is correct:
+answering from a document that prints another number is how a wrong invoice gets quoted. Its check was not changed.
+
+**Fixes**
+- A 5xx is tried again after 1.5 s and 4 s. Each attempt reserves its own call. No second model and no second key.
+- One corrected selection, with the reason, when part of a selection was verified or only its format was wrong.
+- Every recognised part of a question is accounted for. Missing parts make the answer partial and are named.
+- A question with several parts is answered from fields, without the model, when every part is clear.
+- **A gap closed on the way:** a handwritten note was accepted from a document that does not print the number asked
+  about. Refusing the whole answer had hidden it. Notes now follow the same rule as facts.
+- Answer version `source-bound-8`. No migration, and nothing changed in reading, the queue or access.
+
+This replaces the earlier decision not to keep verified parts. What changed is that each kept part is checked on its
+own for party, document and citation, and the part that failed is named.
+
+**Before deploying: the real pipeline with real Gemini calls** (`gemini-3.5-flash-lite`, saved evidence, no database;
+the Cedar evidence is production's own):
+
+| Case | Runs | Result |
+|---|---|---|
+| Cedar paraphrase | 8 | 8 answered, page 13; one recovered from a live 503 |
+| Meridian, from fields | 1 | Answered, all three parts, no model call |
+| Meridian, fields switched off to force the model | 8 | 8 answered, all three parts; two recovered from a live 503 |
+| Scan read correctly, from fields / by the model | 1 / 6 | All partial, review required, note and total cited |
+| Scan misread as `POS-7714` | 3 | 3 refused, one call each |
+| Note missing from the evidence | 4 | Gemini invented a note each time it answered; never shown. 3 partial (total only, note named as missing), 1 unavailable after three 503s |
+| Unsupported (bank account; late-payment interest) | 3 + 3 | 6 refused, one call each |
+
+In the same session a reworded Meridian question ("give me the seller, the maker of the steel and the maker's tax
+registration") was refused in 6 of 6 runs: "maker" is not a role word the checks know, and "give me" does not count
+as asking for a name. Those rules stop a name being given as the answer to another question, so they were left.
+
+The release check gains one question: the same scan asked about as the opened document, without its number. The
+question by number stays, and its report now records the number each document prints.
+
 ## Concurrency, recovery and tenant isolation
 
 The local release check covered the 14 steps in two new practices, with independent sessions:
@@ -450,8 +500,11 @@ became `cd2396b`, while HEAD was `c72d024` (its build id).
 
 ## Limitations
 
-- Gemini sometimes makes a selection the checks cannot verify (Meridian, about one run in three locally); the app
-  then refuses rather than answers. A model answer may also omit one part of a multi-part question without saying so.
+- A Gemini overload lasting longer than about 8 seconds still leaves a question with its evidence and no answer.
+- A misread document number is stored without a warning, and questions using the printed number are then refused.
+  Opening the document and asking there works, and **Read again** reads it afresh.
+- Parts of a question outside parties, GSTINs, totals and handwritten notes are not checked for completeness. Unusual
+  wording ("maker", "give me the seller") can be refused although the evidence holds the answer.
 - Handwritten notes are quoted only for questions that mention handwriting or notes, and always need review.
 - Held-out extraction still misses side-by-side party panels (h4) and one right-aligned status (h2).
 - The benchmark is small and synthetic, and shares its author with the code. Oracle acceptance measures the

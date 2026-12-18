@@ -73,12 +73,13 @@ async function settle(session, workspace, id, limitMs = 170_000) {
     await wait(1500);
   }
 }
-async function ask(session, workspace, question) {
+async function ask(session, workspace, question, documentId) {
   const started = Date.now();
-  const r = await session.call(`/api/workspaces/${workspace}/chat`, { method: "POST", body: { question } });
+  const r = await session.call(`/api/workspaces/${workspace}/chat`, { method: "POST", body: { question, ...(documentId ? { documentId } : {}) } });
   const result = r.data?.message?.result;
   return { http: r.status, ms: Date.now() - started, status: result?.status, unavailable: result?.unavailable, retrieval: result?.retrieval,
     generation: result?.generation, ready: result?.ready, processing: result?.processing, failed: result?.failed,
+    missing: result?.answer?.missing ?? [], printed: [...new Set((result?.evidence ?? []).filter((e) => e.fact?.role === "invoice number").map((e) => `${e.filename}: ${e.fact.value}`))],
     files: [...new Set((result?.evidence ?? []).map((e) => e.filename))], claims: result?.answer?.claims?.map((c) => c.text) ?? [],
     cited: (result?.answer?.claims ?? []).map((c) => ({ text: c.text, sources: c.sources.map((source) => {
       const item = (result?.evidence ?? []).find((e) => e.id === source.evidenceId);
@@ -95,12 +96,12 @@ const cited = (reply, text, file, page = null, { amount = false } = {}) => reply
 // The app allows a fixed number of model calls a minute across the service, and answers "busy" without calling the
 // model when they are used up. A busy answer is retried after the minute has passed, at most twice; the report
 // records the wait. Nothing is retried for any other reason.
-async function askModel(session, workspace, question) {
-  let reply = await ask(session, workspace, question);
+async function askModel(session, workspace, question, documentId) {
+  let reply = await ask(session, workspace, question, documentId);
   let waited = 0;
   for (let attempt = 0; attempt < 2 && reply.unavailable === "busy"; attempt += 1) {
     await wait(62_000); waited += 62;
-    reply = await ask(session, workspace, question);
+    reply = await ask(session, workspace, question, documentId);
   }
   return { ...reply, waited };
 }
@@ -326,13 +327,21 @@ try {
     const parts = { seller: cited(meridianQ, "Rivetlane", /steel[ _]distributor[ _]invoice/i), manufacturer: cited(meridianQ, "Arcbeam", /steel[ _]distributor[ _]invoice|manufacturer[ _]registration/i),
       gstin: cited(meridianQ, "05DEMOX0105A1ZX", /manufacturer[ _]registration/i), wrongGstin: meridianQ.claims.some((c) => (c.match(/\b\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]\b/g) ?? []).some((g) => g !== "05DEMOX0105A1ZX")) };
     check("model", "Meridian seller, manufacturer and registration", meridianQ.status === "answered" && parts.seller && parts.manufacturer && parts.gstin && !parts.wrongGstin,
-      { status: meridianQ.status, generation: meridianQ.generation, unavailable: meridianQ.unavailable, waited: meridianQ.waited, claims: meridianQ.claims.length, parts });
+      { status: meridianQ.status, generation: meridianQ.generation, unavailable: meridianQ.unavailable, waited: meridianQ.waited, claims: meridianQ.claims.length, missing: meridianQ.missing, parts });
     const unsupported = await askModel(people.ownerA, juniper.id, "What is Juniper Transit's bank account number?");
     check("model", "unsupported question is not answered", unsupported.status !== "answered", { status: unsupported.status, generation: unsupported.generation, waited: unsupported.waited });
     const scanQ = await askModel(people.ownerA, A?.workspace, "What does the handwritten note on invoice PCS-7714 say, and what is its total?");
     const scanParts = { note: cited(scanQ, "rate with Ravi", /u2-scanned-invoice/), total: cited(scanQ, "21,971.00", /u2-scanned-invoice/, null, { amount: true }) };
     check("model", "question on the newly uploaded scan", ["answered", "partial"].includes(scanQ.status) && scanParts.note && scanParts.total,
-      { status: scanQ.status, generation: scanQ.generation, unavailable: scanQ.unavailable, waited: scanQ.waited, uncertainty: scanQ.uncertainty, parts: scanParts, files: scanQ.files });
+      { status: scanQ.status, generation: scanQ.generation, unavailable: scanQ.unavailable, waited: scanQ.waited, uncertainty: scanQ.uncertainty, missing: scanQ.missing, parts: scanParts, files: scanQ.files,
+        // The number is read from a blurred scan. If it was misread, no document prints PCS-7714 and a refusal is correct.
+        printed: scanQ.printed });
+    // The same two parts, asked about the opened document instead of by its number.
+    const scanDoc = (await documents(people.ownerA, A?.workspace)).find((d) => d.filename === "u2-scanned-invoice.jpg" && d.status === "ready");
+    const openQ = await askModel(people.ownerA, A?.workspace, "What does the handwritten note on this invoice say, and what is its total?", scanDoc?.id);
+    const openParts = { note: cited(openQ, "rate with Ravi", /u2-scanned-invoice/), total: cited(openQ, "21,971.00", /u2-scanned-invoice/, null, { amount: true }) };
+    check("model", "the same scan asked about as the opened document", !!scanDoc && openQ.status === "partial" && openQ.uncertainty === "review_required" && openParts.note && openParts.total,
+      { status: openQ.status, generation: openQ.generation, unavailable: openQ.unavailable, waited: openQ.waited, uncertainty: openQ.uncertainty, missing: openQ.missing, parts: openParts });
     const cite = cedarQ.citation;
     const page = cite ? await people.ownerB.call(`/api/documents/${cite.documentId}/pages/${cite.page}/image`) : { status: 0 };
     check("model", "citation opens the cited page", page.status === 200 && /image\//.test(page.type), { page: cite?.page, status: page.status });

@@ -132,7 +132,7 @@ person's assignment itself, and so does the policy. Tests break the policy on pu
 | One free model, no paid fallback | Free plans only; one behaviour to explain | A busy day can delay scans until the quota resets |
 | Count model calls in the database before calling | Parallel workers cannot overspend the free quota | One extra database call per model call |
 | Search with BM25 inside Postgres | No extra service or index to keep in step; access and snapshot checks sit next to the ranking | Word matching only; statistics are computed per question (see Scale) |
-| Answer single structured values from facts, before the model | No model call, so they work without a key or quota and are faster; the same checks apply | Narrow: one value of one named document; anything else goes to the model |
+| Answer single structured values from facts, before the model | No model call, so they work without a key or quota and are faster; the same checks apply | Narrow: clear values of one named document, and only when every thing asked is recognised; anything else goes to the model |
 | Keep BM25 after a 46-question benchmark | Held-out recall@8 21/22 at a 20 ms local median; the measured hybrid gain does not yet justify vectors on the free tier ([benchmark](../evaluation/retrieval/README.md)) | Questions with no shared words still miss (1 of 22 held-out) |
 | The model picks sources, the server writes the answer | A model cannot misquote a deadline or swap two GSTINs if it writes no text | Answers read like quotations; a question needing reasoning across sources gets passages, not an answer |
 | Cache bound to a snapshot, not a clock alone | A newly published reading can never be answered from an older one | Any publish in a workspace clears its reuse |

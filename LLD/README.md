@@ -341,11 +341,21 @@ source wording), `src/lib/chat` (workflow, database calls, types). SQL: migratio
   credit note. It answers only when exactly one distinct value is present, none is marked for review, and the
   selection passes the same `validateAnswer` checks as a model's selection with status `answered` and no
   uncertainty. Otherwise it declines and the model is asked as before. A missing value is never shown as 0.
+  A question asking for several things ("who sold it, who manufactured it, and what is the manufacturer's GSTIN?")
+  is answered here only when every clause asks for something recognised (`parts.ts`), all about the one named
+  document, and each has its own clear value. A manufacturer's GSTIN may come from a separate registration of exactly
+  the same name. The document's one readable handwritten note may be quoted whole, and stays `review_required`.
   The result has `generation: "deterministic"` and is cached like any checked answer. With no model configured,
   quota exhausted or the model failing, these questions are still answered; others keep the evidence-only reply.
 - **Model** (`prompt.ts`, `provider.ts`): the question and the numbered items, with an instruction that the items
   are data. The schema allows only `selections`: `kind` (excerpt or fact), `evidenceId`, a `wording` the server
-  uses only to find the sentence, and an optional `roleEvidenceId`. `responseMimeType` is JSON, one call, 20 s.
+  uses only to find the sentence, and an optional `roleEvidenceId`. `responseMimeType` is JSON, at most 20 s an attempt and
+  42 s for the question. A 5xx answer (the provider briefly overloaded) is tried again after 1.5 s and then 4 s; a
+  refusal, rate limit or timeout is not. Every attempt reserves its own call from the same limits.
+- **One corrected selection** (`correction`): when the checks refuse a selection but verified another part of it, or
+  it named the right evidence and only broke the format (a fragment of the right sentence, wording on a fact), the
+  model is asked once more with the reason. The second selection passes the same checks or the answer is withheld. A
+  selection that is empty, or simply is not an answer, is not asked again.
 - **Grounding** (`grounding.ts`, `source-wording.ts`): an excerpt choice must match a whole declarative sentence
   of its item. Instructions in the source are never eligible. Matching ignores spacing and typographic
   punctuation and accepts number words up to twenty and month-name or ISO dates, but numbers, units, calendar or
@@ -353,7 +363,13 @@ source wording), `src/lib/chat` (workflow, database calls, types). SQL: migratio
   role. When the question names a document number, a fact is accepted only from a document that prints that
   number (or, for a linked registration, from the document linking to it), and a document number the question
   already states is never its answer. A manufacturer's GSTIN from another document needs a manufacturer fact and a registrant fact with the
-  same printed name, both cited. One failed choice withholds the whole answer (`unavailable: "unverified"`).
+  same printed name, both cited. A handwritten note, too, is accepted only from a
+  document that prints the number asked about. One failed choice withholds the whole answer
+  (`unavailable: "unverified"`), except when the question asks for several recognised things: then the choices that
+  each pass every check are kept, the refused one is never shown, and the answer is not cached.
+- **Requested parts** (`parts.ts`): for a question asking for several recognised things (a party, a GSTIN, a total, a
+  handwritten note), every part must be stated by a verified claim. Otherwise the answer is `partial` and `missing`
+  names the parts, shown as "Could not verify: …". A clause it does not recognise cannot be checked this way.
   A party value marked for review makes the answer `partial`, which is shown but not cached.
 - **Compatibility** (`compatibility.ts`): a verified source must also fit the question, using general language
   only (no names, amounts or expected answers):
@@ -469,7 +485,7 @@ timings for that practice only, never names, ids, file names or text, and not th
 `POST /api/workspaces/:workspaceId/chat` takes `{ "question": string ≤ 500, "documentId"?: uuid }` and returns
 201 `{ "message": { id, question, documentId, createdAt, result } }`. `result` has `status` (`answered`,
 `partial`, `conflict`, `not_found`, `incomplete` or `unavailable`; see [Conflicting sources](#conflicting-sources)), `answer` (rendered claims, each with its
-citations), up to 8 `evidence` items, `unavailable` (why no answer: `timeout`, `rate_limit`, `quota`, `busy`,
+citations, `uncertainty`, and `missing` parts if any), up to 8 `evidence` items, `unavailable` (why no answer: `timeout`, `rate_limit`, `quota`, `busy`,
 `provider`, `invalid_response`, `unverified`), `retrieval` (`fresh` or `reused`) and `generation` (`fresh`, `reused`, `skipped` or `deterministic`), the
 `ready`, `processing` and `failed` counts, and `elapsedMs`. 409 `index_changed` means ask again. `GET` returns
 `{ "messages": [...] }`: the last 20, oldest first.

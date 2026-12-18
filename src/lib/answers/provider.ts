@@ -3,8 +3,9 @@ import { z } from "zod";
 import { serverEnv } from "@/lib/env.server";
 import { quotaDetails, secondsToProviderMidnight, type Ledger } from "@/lib/processing/gemini";
 import type { ChatDependencies } from "@/lib/chat/workflow";
+import type { Evidence } from "@/lib/retrieval/evidence";
 import { answerJsonSchema, generatedSchema } from "./grounding";
-import { answerInput, instructions } from "./prompt";
+import { answerInput, instructions, type Refused } from "./prompt";
 
 type Result = Awaited<ReturnType<ChatDependencies["generate"]>>;
 type Failure = Extract<Result, { unavailable: unknown }>["unavailable"];
@@ -30,14 +31,22 @@ function geminiSchema(node: unknown): unknown {
   return Object.fromEntries(supported.map(([key, value]) => [key, geminiSchema(value)]));
 }
 
+// A 5xx is the provider being briefly overloaded. It is tried again after a short pause, and every attempt reserves
+// its own call from the same budget. Nothing is retried after a refusal, a rate limit or a timeout.
+const RETRY_PAUSES = [1_500, 4_000];
+// All attempts for one question share this time, inside the route's 55 seconds.
+const TOTAL_MS = 42_000, ATTEMPT_MS = 20_000, MIN_ATTEMPT_MS = 5_000;
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 /** The Phase 3 Gemini client reads images. This text adapter uses its configuration, 429 handling and ledger. */
-export function answerProvider(ledger: Ledger, send: typeof fetch = fetch): { model: string; generate: ChatDependencies["generate"] } {
+export function answerProvider(ledger: Ledger, send: typeof fetch = fetch, wait: typeof pause = pause): { model: string; generate: ChatDependencies["generate"] } {
   const { GEMINI_MODEL: model, GEMINI_API_KEY: key } = serverEnv();
   const schema = geminiSchema(answerJsonSchema);
-  return {
-    model,
-    async generate(question, evidence) {
+  const deadline = Date.now() + TOTAL_MS;
+  const attempt = async (question: string, evidence: Evidence[], refused: Refused | null): Promise<Result & { overloaded?: true }> => {
       if (!key) return { unavailable: "provider" };
+      const left = deadline - Date.now();
+      if (left < MIN_ATTEMPT_MS) return { unavailable: "timeout" };
       const { callId, reason } = await ledger.reserve(model, 0);
       if (!callId) return { unavailable: reservationFailure(reason) };
 
@@ -46,14 +55,14 @@ export function answerProvider(ledger: Ledger, send: typeof fetch = fetch): { mo
         ledger.finish(callId, { outcome, ms: Date.now() - started, ...fields });
       let response: Response;
       let body: unknown;
-      const signal = AbortSignal.timeout(20_000);
+      const signal = AbortSignal.timeout(Math.min(ATTEMPT_MS, left));
       try {
         response = await send(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: "POST", signal,
           headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: instructions }] },
-            contents: [{ role: "user", parts: [{ text: answerInput(question, evidence) }] }],
+            contents: [{ role: "user", parts: [{ text: answerInput(question, evidence, refused) }] }],
             generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema, temperature: 0, maxOutputTokens: 4096 },
           }),
         });
@@ -74,7 +83,7 @@ export function answerProvider(ledger: Ledger, send: typeof fetch = fetch): { mo
       }
       if (!response.ok) {
         await report(status >= 500 ? "unavailable" : "refused", { status, ...(status < 500 && { retrySeconds: 600 }) });
-        return { unavailable: "provider" };
+        return { unavailable: "provider", ...(status >= 500 && { overloaded: true as const }) };
       }
       const envelope = responseSchema.safeParse(body).data;
       const usage = { status, tokensIn: envelope?.usageMetadata?.promptTokenCount, tokensOut: envelope?.usageMetadata?.candidatesTokenCount };
@@ -97,6 +106,20 @@ export function answerProvider(ledger: Ledger, send: typeof fetch = fetch): { mo
         await report("bad_response", usage);
         return { unavailable: "invalid_response" };
       }
+  };
+  return {
+    model,
+    async generate(question, evidence, refused) {
+      let result = await attempt(question, evidence, refused ?? null);
+      for (const ms of RETRY_PAUSES) {
+        if (!("overloaded" in result) || deadline - Date.now() - ms < MIN_ATTEMPT_MS) break;
+        await wait(ms);
+        const next = await attempt(question, evidence, refused ?? null);
+        // If the budget refuses the retry, the question still failed because of the provider.
+        if ("unavailable" in next && (next.unavailable === "busy" || next.unavailable === "quota")) break;
+        result = next;
+      }
+      return "value" in result ? { value: result.value } : { unavailable: result.unavailable };
     },
   };
 }

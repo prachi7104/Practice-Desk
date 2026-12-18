@@ -119,6 +119,8 @@ export function answersType(question: string, claims: { text: string; kind?: str
     : kind === "amount" || money.test(text));
 }
 
+export const asksAboutHandwriting = (question: string) => /handwrit|annotat|scribbl|\b(?:pen|hand|written) ?notes?\b|\bnotes? (?:written|in pen|by hand)\b|handwritten note/i.test(question);
+
 /** A party fact names someone, so it answers only questions that ask who, which party, or for a name. */
 export function asksForParty(question: string) {
   return /\b(?:who|whom|whose)\b/i.test(question)

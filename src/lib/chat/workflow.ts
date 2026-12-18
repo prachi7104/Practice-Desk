@@ -1,6 +1,7 @@
 import type { GroundedAnswer } from "@/lib/answers/grounding";
 import { deterministicSelection } from "@/lib/answers/deterministic";
-import { ANSWER_VERSION, noAnswer, validateAnswer } from "@/lib/answers/grounding";
+import { ANSWER_VERSION, correction, noAnswer, validateAnswer, verifiedParts } from "@/lib/answers/grounding";
+import type { Refused } from "@/lib/answers/prompt";
 import { assembleEvidence } from "@/lib/retrieval/assemble";
 import type { Candidate, Evidence, Snapshot } from "@/lib/retrieval/evidence";
 import type { ChatMessage, ChatResult } from "./types";
@@ -12,7 +13,7 @@ type Generation = { value: unknown } | { unavailable: Failure };
 export type ChatDependencies = {
   open(): Promise<Cached>;
   retrieve(snapshot: Snapshot): Promise<Candidate[] | null>;
-  generate(question: string, evidence: Evidence[]): Promise<Generation>;
+  generate(question: string, evidence: Evidence[], refused?: Refused): Promise<Generation>;
   finish(snapshot: Snapshot, result: ChatResult, evidence: Evidence[] | null, answer: GroundedAnswer | null): Promise<ChatMessage | null>;
 };
 
@@ -33,11 +34,12 @@ export async function runChat(question: string, dependencies: ChatDependencies, 
   let unavailable: Failure | null = null;
   let generation: ChatResult["generation"] = answer ? "reused" : "skipped";
 
-  // One clear structured value for a named document or party is answered from the published facts, through the same
-  // checks a model's selection must pass, and without a model call. Anything less goes to the model as before.
+  // One clear structured value for each thing asked is answered from the published facts, through the same checks a
+  // model's selection must pass, and without a model call. Anything less goes to the model. A handwritten note is the
+  // one thing that stays marked for review.
   const fixed = !answer && evidence.length ? deterministicSelection(question, evidence, documentId) : null;
   const direct = fixed ? validateAnswer(fixed, evidence, question) : null;
-  if (direct && direct.answer.status === "answered" && direct.answer.uncertainty === null) {
+  if (direct && direct.answer.status !== "conflict" && direct.answer.uncertainty !== "missing_evidence" && !direct.answer.missing) {
     answer = direct.answer;
     generation = "deterministic";
     if (direct.cacheable && !incomplete) cacheAnswer = answer;
@@ -46,8 +48,18 @@ export async function runChat(question: string, dependencies: ChatDependencies, 
     if ("unavailable" in generated) unavailable = generated.unavailable;
     else {
       generation = "fresh";
-      const checked = validateAnswer(generated.value, evidence, question);
-      if (!checked) unavailable = "unverified";
+      let checked = validateAnswer(generated.value, evidence, question);
+      let partial: GroundedAnswer | null = null;
+      if (!checked) {
+        // At most one corrected selection, only when part of the first was verifiable, through the same checks.
+        const refused = correction(generated.value, evidence, question);
+        const second = refused ? await dependencies.generate(question, evidence, refused) : null;
+        if (second && "value" in second) checked = validateAnswer(second.value, evidence, question);
+        if (!checked) partial = (second && "value" in second ? verifiedParts(second.value, evidence, question) : null)
+          ?? verifiedParts(generated.value, evidence, question);
+      }
+      if (partial) answer = partial; // never cached: a selection was refused
+      else if (!checked) unavailable = "unverified";
       else {
         answer = checked.answer;
         if (checked.cacheable && !incomplete) cacheAnswer = answer;

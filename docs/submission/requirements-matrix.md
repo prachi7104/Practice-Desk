@@ -80,7 +80,7 @@ exists but was not shown in that setting.
 | A clause in the middle of a long agreement | Clause passages with section paths; BM25 with deadline and title boosts | Live chat Q1: §13.2, page 13; Fixture DB: §13.2 ranked 1st–2nd for paraphrases | C | Met | Word matching only, no embeddings |
 | "Not found in the indexed documents" | `not_found` when nothing is retrieved; `unverified` when nothing could be checked | Fixture DB: no evidence for an unrelated question; Live chat Q6: nothing invented | F | Partly met | A model that declines shows "could not verify", not "not found" (see evaluation) |
 | Conflicts shown | Two comparable statements (same wording apart from their values, same heading, no stated precedence or amendment) give status `conflict` with both cited (`src/lib/answers/grounding.ts`). Several GSTINs under one name are refused unless the question names one, and stay in the cited evidence | Unit: `tests/unit/chat-compatibility.test.ts` (genuine conflicts; exceptions, units, headings, amendments and multiple registrations are not conflicts). Fixture DB: eight Mallowleaf Events GSTINs all retrieved | B | Met, locally | Only near-identical statements are recognised as comparable; differently worded disagreements are shown as evidence, not labelled. Not yet deployed |
-| Structured questions answered without a model | `deterministicSelection` before the model, through the same checks ([LLD](../../LLD/README.md#answers-from-facts)) | Unit: `chat-deterministic.test.ts` (missing key, quota, busy, timeout); Benchmark: 6/37 answered, 0 wrong; Capacity: 2/2 | B | Met | One value of one named document only |
+| Structured questions answered without a model | `deterministicSelection` before the model, through the same checks ([LLD](../../LLD/README.md#answers-from-facts)) | Unit: `chat-deterministic.test.ts` (missing key, quota, busy, timeout); Benchmark: 6/37 answered, 0 wrong; Capacity: 2/2 | B | Met | Clear values of one named document only |
 | Reuse with key, scope, limit and invalidation | `private.search_cache`: firm, workspace, document, normalised question, ranking version, snapshot; 15 minutes; 200 per workspace | Live chat Q2 reused in 83 ms; Phase 4 smoke: publish moved the index and withheld stale history; Phase 6 local test: other-case question reused retrieval | F | Met | Answers are reused only when every document in scope is Ready |
 | Open the original evidence | Citation link to the inspector at the cited page and region, pinned to its generation | Phase 4 smoke: opened p. 13 with §13.2 highlighted; old link shows "Citation superseded" | C | Met | |
 
@@ -102,7 +102,5 @@ exists but was not shown in that setting.
 - No semantic (embedding) search. Measured and deferred: [benchmark](../../evaluation/retrieval/README.md#decisions).
 
 **Missing evidence** (the feature exists; this setting was not shown):
-- The model-unavailable fallback was not seen live for chat. It is covered by unit tests, and the reader's 503
-  handling was seen live.
 - A full 50-PDF workspace on production. It was run through the browser on the local stack (capacity run), with the
   model blocked, to keep the free quota for reviewers.
