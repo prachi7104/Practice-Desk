@@ -87,7 +87,7 @@ then deploy. It creates and stores a secret without showing it.
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Browser and server | Yes |
 | `SUPABASE_SECRET_KEY` | Server only | Yes |
-| `GEMINI_API_KEY` | Server only; a free-tier key with billing off | No. Empty or absent: digital PDFs work, scans fail with `model_not_configured`, chat shows ranked evidence and says the model is unavailable. A value that is set must look like a key |
+| `GEMINI_API_KEY` | Server only; a free-tier key with billing off | No. Empty or absent: digital PDFs work, scans fail with `model_not_configured`, single structured values are answered from extracted fields, and other questions show ranked evidence and say the model is unavailable. A value that is set must look like a key |
 | `GEMINI_MODEL` | Server only | No; defaults to `gemini-3.5-flash-lite` |
 | `JOB_RUNNER_SECRET` | Server and Vault, set by `npm run scheduler:configure` | No; without it only uploads start the worker |
 
